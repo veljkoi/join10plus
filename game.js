@@ -1,7 +1,42 @@
 const freeze = false;
 
+const gameRules = {
+    rows: 7,
+    columns: 4,
+    colorCount: 3,
+    minimumGroupSize: 10,
+    scoreHitsPerLevel: 15
+};
+
+// Keep the original color indices for saved games and the recorded demo.
+const tilePalette = [
+    'white', 'red', 'blue', '#218739', '#ffcc32', '#aa36bf', '#21b5b5', '#f48827'
+];
+const directions = {l: [0, -1], r: [0, 1], u: [-1, 0], d: [1, 0]};
+const legacyStorageKey = 'game:4,4,3,5,15';
+
+function validateGameRules(rules) {
+    const bounds = {
+        rows: [4, 16],
+        columns: [4, 8],
+        colorCount: [1, tilePalette.length],
+        minimumGroupSize: [1, rules.rows * rules.columns],
+        scoreHitsPerLevel: [1, Number.MAX_SAFE_INTEGER]
+    };
+
+    for (const [name, [min, max]] of Object.entries(bounds)) {
+        const value = rules[name];
+        if (!Number.isInteger(value) || value < min || value > max) {
+            throw new RangeError(`${name} must be an integer from ${min} through ${max} (received ${value}).`);
+        }
+    }
+}
+
 class Game {
-    constructor() {
+    constructor(rules) {
+        this.rules = rules;
+        const {rows, columns, colorCount, minimumGroupSize, scoreHitsPerLevel} = rules;
+        this.storageKey = 'game:' + [rows, columns, colorCount, minimumGroupSize, scoreHitsPerLevel].join(',');
         this.grid = document.getElementById('grid');
         this.tileBox = document.getElementById('tile-box');
 
@@ -20,13 +55,11 @@ class Game {
 
         // Mapping tiles to cells
         this.tiles;
-        // All cells with moved tiles after one swipe/drag
-        this.movedCells;
-        // Tracks number of each color in the grid
+        // Remaining supply used to weight random tile colors.
         this.colorPool;
 
         this.score;
-        // Every time the score is changed, this gets incremented by 1
+        // Count each scoring swipe once.
         this.scoreHits;
         // The best score ever
         this.best = 0;
@@ -39,9 +72,35 @@ class Game {
 
         this.demo = new Demo(this);
 
+        this.createGrid();
+        document.getElementById('minimum-group-size').textContent = minimumGroupSize;
         this.reset();
         this.restoreState();
         this.bindEvents();
+    }
+
+    createGrid() {
+        const {rows, columns} = this.rules;
+        const gameBox = this.grid.parentElement;
+        gameBox.style.setProperty('--rows', rows);
+        gameBox.style.setProperty('--columns', columns);
+
+        this.cells = {};
+        this.board = Array.from({length: rows}, (_, row) =>
+            Array.from({length: columns}, (_, column) => {
+                // The old keys name the upper-left 4 × 4 cells in any ruleset.
+                const key = row < 4 && column < 4
+                    ? 'abcdefghijklmnop'[row * 4 + column]
+                    : `cell-${row}-${column}`;
+                const cell = {key, row, column};
+                this.cells[key] = cell;
+                const element = document.createElement('div');
+                element.className = 'cell';
+                element.dataset.cell = key;
+                this.grid.appendChild(element);
+                return cell;
+            })
+        );
     }
 
     /**
@@ -49,6 +108,8 @@ class Game {
      * @returns {undefined}
      */
     reset() {
+        clearTimeout(this.clearAnimation);
+        this.clearAnimation = null;
         this.gameOverBox.classList.remove('game-over');
         this.demoBox.classList.add('hidden');
 
@@ -56,123 +117,93 @@ class Game {
             this.tileBox.removeChild(this.tileBox.firstChild);
         }
 
-        this.tiles = {
-            a: null, b: null, c: null, d: null,
-            e: null, f: null, g: null, h: null,
-            i: null, j: null, k: null, l: null,
-            m: null, n: null, o: null, p: null
-        };
+        this.tiles = Object.fromEntries(Object.keys(this.cells).map(key => [key, null]));
 
         this.score = 0;
-        this.colorPool = [10, 10, 10];
+        const {rows, columns, colorCount} = this.rules;
+        const colorSupply = Math.max(10, Math.ceil(rows * columns / colorCount));
+        this.colorPool = Array(colorCount).fill(colorSupply);
         this.updateScoreDisplay();
         this.gameOver = false;
         this.blockMove = false;
         this.scoreHits = 0;
     }
 
-    /**
-     * Restore game state
-     * @returns {undefined}
-     */
+    readSave() {
+        const savedGame = localStorage.getItem(this.storageKey);
+        if (savedGame !== null) {
+            return this.parseSave(savedGame) || {};
+        }
+        if (this.storageKey !== legacyStorageKey) {
+            return {};
+        }
+
+        return {
+            tiles: this.parseSave(localStorage.getItem('tiles')),
+            colorPool: this.parseSave(localStorage.getItem('colorPool')),
+            gameOver: localStorage.getItem('gameOver') === 'true',
+            score: Number(localStorage.getItem('score')),
+            best: Number(localStorage.getItem('best')),
+            scoreHits: Number(localStorage.getItem('scoreHits'))
+        };
+    }
+
+    parseSave(value) {
+        try {
+            return JSON.parse(value);
+        } catch {
+            return null;
+        }
+    }
+
     restoreState() {
-        if (localStorage) {
-
-            const tilesJson = localStorage.getItem('tiles');
-            if (tilesJson) {
-                const tiles = JSON.parse(tilesJson);
-                let tile;
-                for (let i = 0; i < tiles.length; i++) {
-                    tile = tiles[i];
-                    this.tiles[tile.cell] = new Tile(tile.cell, tile.color, this.tileBox);
-                }
-            }
-
-            const best = localStorage.getItem('best');
-            if (best) {
-                this.best = parseInt(best);
-                if (isNaN(this.best)) {
-                    this.best = 0;
-                }
-                this.bestDisplay.textContent = this.best;
-            }
-
-            const score = localStorage.getItem('score');
-            if (score) {
-                this.score = parseInt(score);
-                if (isNaN(this.score)) {
-                    this.score = 0;
-                }
-                this.updateScoreDisplay();
-            }
-
-            const over = localStorage.getItem('gameOver');
-            if (over) {
-                this.gameOver = over === 'true';
-                if (this.gameOver) {
-                    this.gameOverBox.classList.add('game-over');
-                }
-            }
-
-            const colorPool = localStorage.getItem('colorPool');
-            if (colorPool) {
-                this.colorPool = JSON.parse(colorPool);
-            }
-
-            const scoreHits = localStorage.getItem('scoreHits');
-            if (scoreHits) {
-                this.scoreHits = parseInt(scoreHits);
-                if (isNaN(this.scoreHits)) {
-                    this.scoreHits = 0;
+        const {tiles, colorPool, gameOver, score, best, scoreHits} = this.readSave();
+        if (Array.isArray(tiles)) {
+            for (const tile of tiles) {
+                if (tile && Object.hasOwn(this.cells, tile.cell) && this.tiles[tile.cell] === null &&
+                    Number.isInteger(tile.color) && tile.color >= 0 && tile.color < this.rules.colorCount) {
+                    this.tiles[tile.cell] = new Tile(this.cells[tile.cell], tile.color, this.tileBox);
                 }
             }
         }
+        if (Array.isArray(colorPool) && colorPool.length === this.rules.colorCount &&
+            colorPool.every(count => Number.isSafeInteger(count))) {
+            this.colorPool = colorPool;
+        }
+
+        this.best = Number.isSafeInteger(best) && best >= 0 ? best : 0;
+        this.bestDisplay.textContent = this.best;
+        this.score = Number.isSafeInteger(score) && score >= 0 ? score : 0;
+        this.scoreHits = Number.isSafeInteger(scoreHits) && scoreHits >= 0 ? scoreHits : 0;
+        this.gameOver = gameOver === true;
+        this.gameOverBox.classList.toggle('game-over', this.gameOver);
+        this.updateScoreDisplay();
     }
 
-    /**
-     * Restore game state for BEST
-     * @returns {undefined}
-     */
     restoreStateBest() {
-        if (localStorage) {
-
-            const best = localStorage.getItem('best');
-            if (best) {
-                this.best = parseInt(best);
-                if (isNaN(this.best)) {
-                    this.best = 0;
-                }
-                this.bestDisplay.textContent = this.best;
-            }
-        }
+        const {best} = this.readSave();
+        this.best = Number.isSafeInteger(best) && best >= 0 ? best : 0;
+        this.bestDisplay.textContent = this.best;
     }
 
-    /**
-     * Save game state - state is saved to localStorage
-     * @returns {undefined}
-     */
     saveState() {
-        if (!this.demo.running && localStorage) {
-
-            localStorage.setItem('score', this.score);
-            localStorage.setItem('best', this.best);
-
-            localStorage.setItem('gameOver', this.gameOver);
-
-            localStorage.setItem('scoreHits', this.scoreHits);
-            localStorage.setItem('colorPool', JSON.stringify(this.colorPool));
-
-            const tiles = [];
-            let tile;
-            for (let cell in this.tiles) {
-                tile = this.tiles[cell];
-                if (tile) {
-                    tiles.push({cell: cell, color: tile.color});
-                }
-            }
-
-            localStorage.setItem('tiles', JSON.stringify(tiles));
+        if (this.demo.running) {
+            return;
         }
+        const tiles = [];
+        for (const tile of Object.values(this.tiles)) {
+            if (tile) {
+                tiles.push({cell: tile.cell.key, color: tile.color});
+            }
+        }
+        localStorage.setItem(this.storageKey, JSON.stringify({
+            tiles,
+            score: this.score,
+            best: this.best,
+            gameOver: this.gameOver,
+            scoreHits: this.scoreHits,
+            colorPool: this.colorPool
+        }));
     }
 
     /**
@@ -287,14 +318,14 @@ class Game {
      * @returns {undefined}
      */
     touchStartHandler(event, targetIsGrid) {
-        if (this.blockMove) {
+        if (this.blockMove || this.clearAnimation || this.gameOver) {
             this.touchStartParams.cell = null;
         } else {
 
             if (targetIsGrid) {
                 this.touchStartParams.cell = event.target.dataset.cell;
             } else {
-                this.touchStartParams.cell = event.target.offsetParent.dataset.cell;
+                this.touchStartParams.cell = event.target.closest('.tile')?.dataset.cell;
             }
 
             if (this.touchStartParams.cell) {
@@ -359,7 +390,7 @@ class Game {
      * @returns {undefined}
      */
     mouseDownHandler(event, targetIsGrid) {
-        if (this.blockMove) {
+        if (this.blockMove || this.clearAnimation || this.gameOver) {
             this.touchStartParams.cell = null;
         } else {
             event.stopPropagation();
@@ -367,7 +398,7 @@ class Game {
             if (targetIsGrid) {
                 this.touchStartParams.cell = event.target.dataset.cell;
             } else {
-                this.touchStartParams.cell = event.target.offsetParent.dataset.cell;
+                this.touchStartParams.cell = event.target.closest('.tile')?.dataset.cell;
             }
 
             if (this.touchStartParams.cell) {
@@ -404,231 +435,119 @@ class Game {
         }
     }
 
-    /**
-     * Move all tiles in a row/column and add new tile at the row's/column's end
-     * @param {String} cell Key of the swiped cell ('a', 'b', ..., 'p')
-     * @param {String} direction Key of the direction ('l' | 'r' | 'b' | 'u')
-     * @returns {undefined}
-     */
-    moveTiles(cell, direction) {
-        const cells = Game.cellDirectionMap[cell][direction].slice(0);
+    moveTiles(key, direction) {
+        const {row, column} = this.cells[key];
+        const line = direction === 'l' || direction === 'r'
+            ? this.board[row]
+            : this.board.map(cells => cells[column]);
+        const cells = direction === 'r' || direction === 'd' ? line.slice().reverse() : line;
+        const [rowStep, columnStep] = directions[direction];
+        const movedCells = [];
 
-        this.movedCells = [];
-
-        let tile;
-        for (let i = 0; i < 4; i++) {
-            cell = cells[i];
-            tile = this.tiles[cell];
-            if (tile) {
-                this.moveTile(tile, direction);
+        for (const cell of cells) {
+            const tile = this.tiles[cell.key];
+            const neighbor = this.board[cell.row + rowStep]?.[cell.column + columnStep];
+            if (tile && neighbor && !this.tiles[neighbor.key]) {
+                tile.move(neighbor);
+                this.tiles[cell.key] = null;
+                this.tiles[neighbor.key] = tile;
+                movedCells.push(neighbor);
             }
         }
 
-        if (!this.tiles[cell]) {
-            this.addNewTile(cell,direction);
-            this.check5plus();
-            this.checkGameOver();
-        } else {
+        const lastCell = cells[cells.length - 1];
+        if (this.tiles[lastCell.key]) {
             this.blockMove = false;
+            return;
         }
-    }
 
-    /**
-     * Move a tile in a direction
-     * @param {Tile} tile Tile object
-     * @param {String} direction Key of the direction ('l' | 'r' | 'b' | 'u')
-     * @returns {undefined}
-     */
-    moveTile(tile, direction) {
-        const oldCell = tile.cell;
-        const newCell = Game.cellDirectionBorderMap[oldCell][direction];
-
-        if (newCell && !this.tiles[newCell]) {
-            tile.move(newCell);
-            this.tiles[oldCell] = null;
-            this.tiles[newCell] = tile;
-            this.movedCells.push(newCell);
-        }
-    }
-
-    /**
-     * Add a new tile
-     * @param {String} cell Key of the swiped cell ('a', 'b', ..., 'p')
-     * @returns {undefined}
-     */
-    addNewTile(cell, direction) {
         const color = this.generateRandomColor();
-        this.tiles[cell] = new Tile(cell, color, this.tileBox);
-        this.movedCells.push(cell);
+        this.tiles[lastCell.key] = new Tile(lastCell, color, this.tileBox);
+        movedCells.push(lastCell);
+        this.checkJoinedGroups(movedCells);
+        this.gameOver = Object.values(this.tiles).every(tile => tile !== null);
+        this.gameOverBox.classList.toggle('game-over', this.gameOver);
+        this.saveState();
     }
 
-    /**
-     * Generate random number of these: 0, 1, 2
-     * After every 15 score-hits, a game progressively gets harder to play
-     * by increasing chance for a color with the least presence in the grid
-     * @returns {Number} Color index - 0 for white, 1 for red, 2 for blue
-     */
     generateRandomColor() {
         if (this.demo.running) {
             return this.demo.color;
         }
 
-        let levelCoefficient = (4 - Math.floor(this.scoreHits / Game.levelStep)) / 4;
-        if (levelCoefficient < 0) {
-            levelCoefficient = 0;
+        const {colorCount, scoreHitsPerLevel} = this.rules;
+        const poolShare = Math.min(4, Math.floor(this.scoreHits / scoreHitsPerLevel)) / 4;
+        const remaining = this.colorPool.map(count => Math.max(0, count));
+        const pool = remaining.reduce((total, count) => total + count, 0);
+        const uniformShare = 1 / colorCount;
+        const draw = Math.random();
+        let boundary = 0;
+        let color = 0;
+        for (; color < colorCount - 1; color++) {
+            const poolWeight = pool > 0 ? remaining[color] / pool : uniformShare;
+            boundary += (1 - poolShare) * uniformShare + poolShare * poolWeight;
+            if (draw < boundary) {
+                break;
+            }
         }
-
-        let whiteArea = 1 / 3;
-        let redArea = 2 / 3;
-
-        if (levelCoefficient < 1) {
-            const white = this.colorPool[0];
-            const red = this.colorPool[1];
-            const blue = this.colorPool[2];
-
-            const pool = white + red + blue;
-
-            whiteArea = (white / pool) * (1 - levelCoefficient) + levelCoefficient / 3;
-            redArea = (red / pool) * (1 - levelCoefficient) + levelCoefficient / 3 + whiteArea;
-        }
-
-        const rnd = Math.random();
-        let newColor;
-
-        if (rnd < whiteArea) {
-            newColor = 0;
-        } else if (rnd < redArea) {
-            newColor = 1;
-        } else {
-            newColor = 2;
-        }
-
-        if (this.colorPool[newColor] > 0) {
-            this.colorPool[newColor]--;
-        }
-
-        return newColor;
+        this.colorPool[color]--;
+        return color;
     }
 
-    /**
-     * Check if there are 5 or more joined same-color tiles. If yes, score and remove them
-     * @returns {undefined}
-     */
-    check5plus() {
-        let movedCell,
-            aggregatedCells, aggregatedCount, aggregatedScore = 0,
-            tempCells, tempCell, tempTile,
-            borderCells, borderCell, borderTile;
+    checkJoinedGroups(movedCells) {
+        const visited = new Set();
+        const removedTiles = [];
+        let points = 0;
 
-        while (this.movedCells.length > 0) {
-
-            movedCell = this.movedCells.shift();
-            tempCells = [movedCell];
-            aggregatedCells = [movedCell];
-
-            while (tempCells.length > 0) {
-
-                tempCell = tempCells.shift();
-                tempTile = this.tiles[tempCell];
-                borderCells = Game.cellBorderMap[tempCell];
-
-                for (let i = 0; i < borderCells.length; i++) {
-
-                    borderCell = borderCells[i];
-                    borderTile = this.tiles[borderCell];
-
-                    if (borderTile && borderTile.color === tempTile.color && aggregatedCells.indexOf(borderCell) === -1) {
-                        aggregatedCells.push(borderCell);
-                        tempCells.push(borderCell);
-
-                        let i = this.movedCells.indexOf(borderCell);
-                        if (i > -1) {
-                            this.movedCells.splice(i, 1);
-                        }
+        for (const cell of movedCells) {
+            if (visited.has(cell)) {
+                continue;
+            }
+            const color = this.tiles[cell.key].color;
+            const group = [cell];
+            visited.add(cell);
+            for (const current of group) {
+                for (const [rowStep, columnStep] of Object.values(directions)) {
+                    const neighbor = this.board[current.row + rowStep]?.[current.column + columnStep];
+                    if (neighbor && !visited.has(neighbor) && this.tiles[neighbor.key]?.color === color) {
+                        group.push(neighbor);
+                        visited.add(neighbor);
                     }
                 }
             }
 
-            aggregatedCount = aggregatedCells.length;
-            if (aggregatedCount > 4) {
-                this.removeTiles(aggregatedCells, tempTile.color);
-                aggregatedScore += this.getScore(aggregatedCount);
-            }
-        }
-
-        if (aggregatedScore) {
-            this.score += aggregatedScore;
-            this.updateScoreDisplay(aggregatedScore);
-            this.scoreHits++;
-        } else {
-            this.blockMove = false;
-            this.saveState();
-        }
-    }
-
-    /**
-     * Check if a game is over and if yes - show 'GAME OVER' message
-     * @returns {undefined}
-     */
-    checkGameOver() {
-        if (document.getElementsByClassName('tile-joined').length === 0 && document.getElementsByClassName('tile').length === 16) {
-            this.gameOver = true;
-            this.gameOverBox.classList.add('game-over');
-            this.saveState();
-        }
-    }
-
-    /**
-     * Calculate and return score: 1 for first tile + 2 for second + ...
-     * @param {Number} tilesCount Number of joined tiles (5 or more)
-     * @returns {Number} Score
-     */
-    getScore(tilesCount) {
-        const half = tilesCount / 2;
-        return Math.ceil(half) * (Math.floor(half) * 2 + 1);
-    }
-
-    /**
-     * Remove tiles
-     * @param {Array} cells Array of cell keys - tiles from the cells are removed
-     * @param {Number} color Color index of the tiles being removed
-     * @returns {undefined}
-     */
-    removeTiles(cells, color) {
-        const cellsCount = cells.length;
-        cells.sort();
-
-        for (let i = 0; i < cellsCount; i++) {
-            this.tiles[cells[i]] = null;
-        }
-
-        const selector = '.tile.' + cells.join(', .tile.');
-        const tileElements = this.tileBox.querySelectorAll(selector);
-
-        let cell, tileScore;
-        for (let i = 0; i < cellsCount; i++) {
-            cell = tileElements[i].dataset.cell;
-            tileScore = cells.indexOf(cell) + 1;
-            tileElements[i].firstChild.textContent = tileScore;
-            if (freeze) {
-                tileElements[i].classList.add('tile-joinedf');
-            } else {
-                tileElements[i].classList.add('tile-joined');
-            }
-        }
-
-        setTimeout(() => {
-            if (!freeze) {
-                for (let i = 0; i < cellsCount; i++) {
-                    this.tileBox.removeChild(tileElements[i]);
+            if (group.length >= this.rules.minimumGroupSize) {
+                points += group.length * (group.length + 1) / 2;
+                // Order the point labels from left to right, top to bottom.
+                group.sort((first, second) => first.row - second.row || first.column - second.column);
+                group.forEach(({key}, index) => {
+                    const {element} = this.tiles[key];
+                    this.tiles[key] = null;
+                    element.firstChild.textContent = index + 1;
+                    element.classList.add(freeze ? 'tile-joinedf' : 'tile-joined');
+                    removedTiles.push(element);
+                });
+                if (!this.demo.running) {
+                    this.colorPool[color] += group.length;
                 }
             }
+        }
 
+        if (removedTiles.length === 0) {
             this.blockMove = false;
-            this.saveState();
-        }, 600);
+            return;
+        }
 
-        this.colorPool[color] += cellsCount;
+        this.score += points;
+        this.scoreHits++;
+        this.updateScoreDisplay(points);
+        this.clearAnimation = setTimeout(() => {
+            if (!freeze) {
+                removedTiles.forEach(element => element.remove());
+            }
+            this.clearAnimation = null;
+            this.blockMove = false;
+        }, 600);
     }
 
     /**
@@ -658,77 +577,33 @@ class Game {
 
 
 class Tile {
-    /**
-     * @param {String} cell Cell key - 'a', 'b', ..., 'p'
-     * @param {Number} color Color index - 0, 1 or 2
-     * @param {DOM} tileBox Tile container div element
-     */
     constructor(cell, color, tileBox) {
-        this.cell = cell;
         this.color = color;
-
         this.element = document.createElement('div');
-        this.element.className = 'tile tile-' + this.color + ' ' + this.cell;
-        this.element.dataset.cell = this.cell;
+        this.element.className = 'tile';
+        this.element.style.setProperty('--tile-color', tilePalette[color]);
+        this.move(cell);
 
         const innerElement = document.createElement('div');
         innerElement.className = 'tile-inner';
         this.element.appendChild(innerElement);
-
         tileBox.appendChild(this.element);
     }
 
-    /**
-     * Move to a new grid cell
-     * @param {String} newCell Cell key
-     * @returns {undefined}
-     */
-    move(newCell) {
-        this.element.classList.remove(this.cell);
-        this.element.classList.add(newCell);
-        this.element.dataset.cell = newCell;
-        this.cell = newCell;
+    move(cell) {
+        this.cell = cell;
+        this.element.dataset.cell = cell.key;
+        this.element.style.setProperty('--row', cell.row);
+        this.element.style.setProperty('--column', cell.column);
     }
 }
 
-
-/* Object for mapping a cell and a direction to its border cells */
-Game.cellDirectionBorderMap = {
-    a: {l: null, r: 'b', u: null, d: 'e'}, b: {l: 'a', r: 'c', u: null, d: 'f'}, c: {l: 'b', r: 'd', u: null, d: 'g'}, d: {l: 'c', r: null, u: null, d: 'h'},
-    e: {l: null, r: 'f', u: 'a', d: 'i'}, f: {l: 'e', r: 'g', u: 'b', d: 'j'}, g: {l: 'f', r: 'h', u: 'c', d: 'k'}, h: {l: 'g', r: null, u: 'd', d: 'l'},
-    i: {l: null, r: 'j', u: 'e', d: 'm'}, j: {l: 'i', r: 'k', u: 'f', d: 'n'}, k: {l: 'j', r: 'l', u: 'g', d: 'o'}, l: {l: 'k', r: null, u: 'h', d: 'p'},
-    m: {l: null, r: 'n', u: 'i', d: null}, n: {l: 'm', r: 'o', u: 'j', d: null}, o: {l: 'n', r: 'p', u: 'k', d: null}, p: {l: 'o', r: null, u: 'l', d: null}
-};
-
-/* Object for mapping a cell to its border cells */
-Game.cellBorderMap = {
-    a: ['b', 'e'], b: ['a', 'c', 'f'], c: ['b', 'd', 'g'], d: ['c', 'h'],
-    e: ['a', 'f', 'i'], f: ['b', 'e', 'g', 'j'], g: ['c', 'f', 'h', 'k'], h: ['d', 'g', 'l'],
-    i: ['e', 'j', 'm'], j: ['f', 'i', 'k', 'n'], k: ['g', 'j', 'l', 'o'], l: ['h', 'k', 'p'],
-    m: ['i', 'n'], n: ['j', 'm', 'o'], o: ['k', 'n', 'p'], p: ['l', 'o']
-};
-
-/* Object for mapping a cell and a direction to row/column cells */
-Game.cellDirectionMap = {
-    a: {l: ['a', 'b', 'c', 'd'], r: ['d', 'c', 'b', 'a'], u: ['a', 'e', 'i', 'm'], d: ['m', 'i', 'e', 'a']},
-    b: {l: ['a', 'b', 'c', 'd'], r: ['d', 'c', 'b', 'a'], u: ['b', 'f', 'j', 'n'], d: ['n', 'j', 'f', 'b']},
-    c: {l: ['a', 'b', 'c', 'd'], r: ['d', 'c', 'b', 'a'], u: ['c', 'g', 'k', 'o'], d: ['o', 'k', 'g', 'c']},
-    d: {l: ['a', 'b', 'c', 'd'], r: ['d', 'c', 'b', 'a'], u: ['d', 'h', 'l', 'p'], d: ['p', 'l', 'h', 'd']},
-    e: {l: ['e', 'f', 'g', 'h'], r: ['h', 'g', 'f', 'e'], u: ['a', 'e', 'i', 'm'], d: ['m', 'i', 'e', 'a']},
-    f: {l: ['e', 'f', 'g', 'h'], r: ['h', 'g', 'f', 'e'], u: ['b', 'f', 'j', 'n'], d: ['n', 'j', 'f', 'b']},
-    g: {l: ['e', 'f', 'g', 'h'], r: ['h', 'g', 'f', 'e'], u: ['c', 'g', 'k', 'o'], d: ['o', 'k', 'g', 'c']},
-    h: {l: ['e', 'f', 'g', 'h'], r: ['h', 'g', 'f', 'e'], u: ['d', 'h', 'l', 'p'], d: ['p', 'l', 'h', 'd']},
-    i: {l: ['i', 'j', 'k', 'l'], r: ['l', 'k', 'j', 'i'], u: ['a', 'e', 'i', 'm'], d: ['m', 'i', 'e', 'a']},
-    j: {l: ['i', 'j', 'k', 'l'], r: ['l', 'k', 'j', 'i'], u: ['b', 'f', 'j', 'n'], d: ['n', 'j', 'f', 'b']},
-    k: {l: ['i', 'j', 'k', 'l'], r: ['l', 'k', 'j', 'i'], u: ['c', 'g', 'k', 'o'], d: ['o', 'k', 'g', 'c']},
-    l: {l: ['i', 'j', 'k', 'l'], r: ['l', 'k', 'j', 'i'], u: ['d', 'h', 'l', 'p'], d: ['p', 'l', 'h', 'd']},
-    m: {l: ['m', 'n', 'o', 'p'], r: ['p', 'o', 'n', 'm'], u: ['a', 'e', 'i', 'm'], d: ['m', 'i', 'e', 'a']},
-    n: {l: ['m', 'n', 'o', 'p'], r: ['p', 'o', 'n', 'm'], u: ['b', 'f', 'j', 'n'], d: ['n', 'j', 'f', 'b']},
-    o: {l: ['m', 'n', 'o', 'p'], r: ['p', 'o', 'n', 'm'], u: ['c', 'g', 'k', 'o'], d: ['o', 'k', 'g', 'c']},
-    p: {l: ['m', 'n', 'o', 'p'], r: ['p', 'o', 'n', 'm'], u: ['d', 'h', 'l', 'p'], d: ['p', 'l', 'h', 'd']}
-};
-
-/* Every 15 score-hits a game becomes harder to play progressively  */
-Game.levelStep = 15;
-
-new Game();
+try {
+    validateGameRules(gameRules);
+} catch (error) {
+    const message = document.getElementById('configuration-error');
+    message.textContent = error.message;
+    message.classList.remove('hidden');
+    throw error;
+}
+new Game(gameRules);

@@ -4,7 +4,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-        <meta name="description" content="Play now and discover why this game is so addictive! Swipe rows and columns to move blue, white and red tiles. Join 5 or more tiles of the same color and score!">
+        <meta name="description" content="Play now and discover why this game is so addictive! Swipe rows and columns to join tiles of the same color and score!">
         <title>5+ Puzzle Game - Casual, Simple and Addictive</title>
         <link rel="icon" type="image/png" href="favicon.png" sizes="32x32">
         <link rel="stylesheet" href="game.css">
@@ -53,6 +53,7 @@
                 
             </div>
             
+            <p id="configuration-error" class="hidden" role="alert"></p>
             <div id="game-box">
                 
                 <div id="demo-box" class="hidden">
@@ -72,24 +73,7 @@
                     <script>!function(d,s,id){let js,fjs=d.getElementsByTagName(s)[0],p=/^http:/.test(d.location)?'http':'https';if(!d.getElementById(id)){js=d.createElement(s);js.id=id;js.src=p+'://platform.twitter.com/widgets.js';fjs.parentNode.insertBefore(js,fjs);}}(document, 'script', 'twitter-wjs');</script>
                 </div>
                 
-                <div id="grid">
-                    <div class="cell a" data-cell="a"></div>
-                    <div class="cell b" data-cell="b"></div>
-                    <div class="cell c" data-cell="c"></div>
-                    <div class="cell d" data-cell="d"></div>
-                    <div class="cell e" data-cell="e"></div>
-                    <div class="cell f" data-cell="f"></div>
-                    <div class="cell g" data-cell="g"></div>
-                    <div class="cell h" data-cell="h"></div>
-                    <div class="cell i" data-cell="i"></div>
-                    <div class="cell j" data-cell="j"></div>
-                    <div class="cell k" data-cell="k"></div>
-                    <div class="cell l" data-cell="l"></div>
-                    <div class="cell m" data-cell="m"></div>
-                    <div class="cell n" data-cell="n"></div>
-                    <div class="cell o" data-cell="o"></div>
-                    <div class="cell p" data-cell="p"></div>
-                </div>
+                <div id="grid"></div>
                 
                 <div id="tile-box"></div>
                 
@@ -99,7 +83,7 @@
                 <img src="logo.png">
                 <span id="demo-game" class="button">DEMO</span>
                 <span id="stop-demo-game" class="button hidden">STOP DEMO</span>
-                Swipe rows and columns to move tiles. Join at least 5 tiles of the same color and score.
+                Swipe rows and columns to move tiles. Join at least <span id="minimum-group-size"></span> tiles of the same color and score.
             </p>
             
         </div>
