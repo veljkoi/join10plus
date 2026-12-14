@@ -132,6 +132,16 @@ a {
 }
 
 #game-box {
+    --board-limit: min(500px, 100vw, max(120px, calc(100dvh - 110px)));
+    --board-padding: calc(var(--board-limit) * 0.01);
+    --cell-size: calc((var(--board-limit) - 2 * var(--board-padding)) / max(var(--rows), var(--columns)));
+    --tile-inset: calc(var(--cell-size) * 0.037);
+    --tile-size: calc(var(--cell-size) - 2 * var(--tile-inset));
+    --board-width: calc(var(--columns) * var(--cell-size) + 2 * var(--board-padding));
+    --board-height: calc(var(--rows) * var(--cell-size) + 2 * var(--board-padding));
+    width: var(--board-width);
+    height: var(--board-height);
+    padding: var(--board-padding);
     clear: both;
     margin: auto;
     position: relative;
@@ -168,7 +178,15 @@ a {
 }
 
 #game-over-box p {
+    --short-side: min(var(--board-width), var(--board-height));
+    font-size: min(75px, calc(var(--short-side) * 0.15));
     font-weight: bold;
+    margin: calc(var(--short-side) * 0.04) 0 calc(var(--short-side) * 0.1);
+}
+
+#game-over-box img {
+    width: min(150px, min(var(--board-width), var(--board-height)) * 0.3);
+    margin-bottom: calc(min(var(--board-width), var(--board-height)) * 0.14);
 }
 
 #game-over-box.game-over {
@@ -215,12 +233,16 @@ a {
 
 #grid {
     position: absolute;
+    inset: var(--board-padding);
     z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
 }
 
 .cell {
     box-sizing: border-box;
-    float: left;
+    padding: var(--tile-inset);
     background: rgba(238, 228, 218, 0.35); /* #eee4da */
     background-clip: content-box;
 }
@@ -228,10 +250,19 @@ a {
 #tile-box {
     position: absolute;
     z-index: 2;
+    inset: var(--board-padding);
+    pointer-events: none;
 }
 
 .tile {
     position: absolute;
+    pointer-events: auto;
+    width: var(--tile-size);
+    height: var(--tile-size);
+    transform: translate(
+        calc(var(--column) * var(--cell-size) + var(--tile-inset)),
+        calc(var(--row) * var(--cell-size) + var(--tile-inset))
+    );
     -webkit-transition: 100ms ease-in-out;
     -moz-transition: 100ms ease-in-out;
     transition: 100ms ease-in-out;
@@ -241,22 +272,17 @@ a {
 }
 
 .tile .tile-inner {
-    background: #eee4da;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    background: var(--tile-color);
+    color: white;
+    text-shadow: 0 1px 2px #282321, 0 0 3px #282321;
+    font-size: calc(var(--cell-size) / 3);
     text-align: center;
     font-weight: bold;
     z-index: 10;
-}
-
-.tile.tile-0 .tile-inner {
-    background: white;
-}
-.tile.tile-1 .tile-inner {
-    background: red;
-    color: white;
-}
-.tile.tile-2 .tile-inner {
-    background: blue;
-    color: white;
 }
 
 @-webkit-keyframes pop {
@@ -390,7 +416,7 @@ a {
     user-select: none;
 }
 
-@media screen and (max-device-width: 499px) and (orientation: portrait) {
+@media screen and (width < 500px) and (orientation: portrait) {
     html,
     body {
         font-size: 3.6vw;
@@ -439,123 +465,10 @@ a {
     }
     
     #game-box {
-        padding: 1vw;
-        width: 100vw;
-        height: 100vw;
+        --board-limit: min(100vw, max(120px, calc(100dvh - 25vw)));
     }
     
-    #game-over-box p {
-        font-size: 15vw;
-        margin-top: 4vw;
-        margin-bottom: 10vw;
-    }
     
-    #game-over-box img {
-        width: 30vw;
-        margin-bottom: 14vw;
-    }
-    
-    #game-over-box .twitter-share-button {
-        margin-top: 2vw;
-    }
-    
-    .cell {
-        width: 24.5vw;
-        height: 24.5vw;
-        padding: 1vw;
-    }
-    
-    .tile,
-    .tile .tile-inner {
-        width: 22.7vw;
-        height: 22.7vw;
-        line-height: 23vw;
-    }
-    
-    .tile.a {
-        -webkit-transform: translate(0.9vw, 0.9vw);
-        -moz-transform: translate(0.9vw, 0.9vw);
-        transform: translate(0.9vw, 0.9vw);
-    }
-    .tile.e {
-        -webkit-transform: translate(0.9vw, 25.4vw);
-        -moz-transform: translate(0.9vw, 25.4vw);
-        transform: translate(0.9vw, 25.4vw);
-    }
-    .tile.i {
-        -webkit-transform: translate(0.9vw, 49.9vw);
-        -moz-transform: translate(0.9vw, 49.9vw);
-        transform: translate(0.9vw, 49.9vw);
-    }
-    .tile.m {
-        -webkit-transform: translate(0.9vw, 74.4vw);
-        -moz-transform: translate(0.9vw, 74.4vw);
-        transform: translate(0.9vw, 74.4vw);
-    }
-    .tile.b {
-        -webkit-transform: translate(25.4vw, 0.9vw);
-        -moz-transform: translate(25.4vw, 0.9vw);
-        transform: translate(25.4vw, 0.9vw);
-    }
-    .tile.f {
-        -webkit-transform: translate(25.4vw, 25.4vw);
-        -moz-transform: translate(25.4vw, 25.4vw);
-        transform: translate(25.4vw, 25.4vw);
-    }
-    .tile.j {
-        -webkit-transform: translate(25.4vw, 49.9vw);
-        -moz-transform: translate(25.4vw, 49.9vw);
-        transform: translate(25.4vw, 49.9vw);
-    }
-    .tile.n {
-        -webkit-transform: translate(25.4vw, 74.4vw);
-        -moz-transform: translate(25.4vw, 74.4vw);
-        transform: translate(25.4vw, 74.4vw);
-    }
-    .tile.c {
-        -webkit-transform: translate(49.9vw, 0.9vw);
-        -moz-transform: translate(49.9vw, 0.9vw);
-        transform: translate(49.9vw, 0.9vw);
-    }
-    .tile.g {
-        -webkit-transform: translate(49.9vw, 25.4vw);
-        -moz-transform: translate(49.9vw, 25.4vw);
-        transform: translate(49.9vw, 25.4vw);
-    }
-    .tile.k {
-        -webkit-transform: translate(49.9vw, 49.9vw);
-        -moz-transform: translate(49.9vw, 49.9vw);
-        transform: translate(49.9vw, 49.9vw);
-    }
-    .tile.o {
-        -webkit-transform: translate(49.9vw, 74.4vw);
-        -moz-transform: translate(49.9vw, 74.4vw);
-        transform: translate(49.9vw, 74.4vw);
-    }
-    .tile.d {
-        -webkit-transform: translate(74.4vw, 0.9vw);
-        -moz-transform: translate(74.4vw, 0.9vw);
-        transform: translate(74.4vw, 0.9vw);
-    }
-    .tile.h {
-        -webkit-transform: translate(74.4vw, 25.4vw);
-        -moz-transform: translate(74.4vw, 25.4vw);
-        transform: translate(74.4vw, 25.4vw);
-    }
-    .tile.l {
-        -webkit-transform: translate(74.4vw, 49.9vw);
-        -moz-transform: translate(74.4vw, 49.9vw);
-        transform: translate(74.4vw, 49.9vw);
-    }
-    .tile.p {
-        -webkit-transform: translate(74.4vw, 74.4vw);
-        -moz-transform: translate(74.4vw, 74.4vw);
-        transform: translate(74.4vw, 74.4vw);
-    }
-    
-    .tile .tile-inner {
-        font-size: 8vw;
-    }
     
     #instruction {
         margin-bottom: 2vw;
@@ -605,7 +518,7 @@ a {
     }
 }
 
-@media screen and (max-device-height: 499px) and (orientation: landscape) {
+@media screen and (height < 500px) and (orientation: landscape) {
     html,
     body {
         font-size: 3.6vh;
@@ -665,123 +578,10 @@ a {
     
     #game-box {
         float: left;
-        padding: 1vh;
-        width: 100vh;
-        height: 100vh;
+        --board-limit: min(100dvh, 60vw);
     }
     
-    #game-over-box p {
-        font-size: 15vh;
-        margin-top: 4vh;
-        margin-bottom: 10vh;
-    }
     
-    #game-over-box img {
-        width: 30vh;
-        margin-bottom: 14vh;
-    }
-    
-    #game-over-box .twitter-share-button {
-        margin-top: 2vh;
-    }
-    
-    .cell {
-        width: 24.5vh;
-        height: 24.5vh;
-        padding: 1vh;
-    }
-    
-    .tile,
-    .tile .tile-inner {
-        width: 22.7vh;
-        height: 22.7vh;
-        line-height: 23vh;
-    }
-    
-    .tile.a {
-        -webkit-transform: translate(0.9vh, 0.9vh);
-        -moz-transform: translate(0.9vh, 0.9vh);
-        transform: translate(0.9vh, 0.9vh);
-    }
-    .tile.e {
-        -webkit-transform: translate(0.9vh, 25.4vh);
-        -moz-transform: translate(0.9vh, 25.4vh);
-        transform: translate(0.9vh, 25.4vh);
-    }
-    .tile.i {
-        -webkit-transform: translate(0.9vh, 49.9vh);
-        -moz-transform: translate(0.9vh, 49.9vh);
-        transform: translate(0.9vh, 49.9vh);
-    }
-    .tile.m {
-        -webkit-transform: translate(0.9vh, 74.4vh);
-        -moz-transform: translate(0.9vh, 74.4vh);
-        transform: translate(0.9vh, 74.4vh);
-    }
-    .tile.b {
-        -webkit-transform: translate(25.4vh, 0.9vh);
-        -moz-transform: translate(25.4vh, 0.9vh);
-        transform: translate(25.4vh, 0.9vh);
-    }
-    .tile.f {
-        -webkit-transform: translate(25.4vh, 25.4vh);
-        -moz-transform: translate(25.4vh, 25.4vh);
-        transform: translate(25.4vh, 25.4vh);
-    }
-    .tile.j {
-        -webkit-transform: translate(25.4vh, 49.9vh);
-        -moz-transform: translate(25.4vh, 49.9vh);
-        transform: translate(25.4vh, 49.9vh);
-    }
-    .tile.n {
-        -webkit-transform: translate(25.4vh, 74.4vh);
-        -moz-transform: translate(25.4vh, 74.4vh);
-        transform: translate(25.4vh, 74.4vh);
-    }
-    .tile.c {
-        -webkit-transform: translate(49.9vh, 0.9vh);
-        -moz-transform: translate(49.9vh, 0.9vh);
-        transform: translate(49.9vh, 0.9vh);
-    }
-    .tile.g {
-        -webkit-transform: translate(49.9vh, 25.4vh);
-        -moz-transform: translate(49.9vh, 25.4vh);
-        transform: translate(49.9vh, 25.4vh);
-    }
-    .tile.k {
-        -webkit-transform: translate(49.9vh, 49.9vh);
-        -moz-transform: translate(49.9vh, 49.9vh);
-        transform: translate(49.9vh, 49.9vh);
-    }
-    .tile.o {
-        -webkit-transform: translate(49.9vh, 74.4vh);
-        -moz-transform: translate(49.9vh, 74.4vh);
-        transform: translate(49.9vh, 74.4vh);
-    }
-    .tile.d {
-        -webkit-transform: translate(74.4vh, 0.9vh);
-        -moz-transform: translate(74.4vh, 0.9vh);
-        transform: translate(74.4vh, 0.9vh);
-    }
-    .tile.h {
-        -webkit-transform: translate(74.4vh, 25.4vh);
-        -moz-transform: translate(74.4vh, 25.4vh);
-        transform: translate(74.4vh, 25.4vh);
-    }
-    .tile.l {
-        -webkit-transform: translate(74.4vh, 49.9vh);
-        -moz-transform: translate(74.4vh, 49.9vh);
-        transform: translate(74.4vh, 49.9vh);
-    }
-    .tile.p {
-        -webkit-transform: translate(74.4vh, 74.4vh);
-        -moz-transform: translate(74.4vh, 74.4vh);
-        transform: translate(74.4vh, 74.4vh);
-    }
-    
-    .tile .tile-inner {
-        font-size: 8vh;
-    }
     
     #instruction {
         display: table;
@@ -832,7 +632,7 @@ a {
     
 }
 
-@media screen and (min-device-width: 500px) and (min-device-height: 500px) {
+@media screen and (min-width: 500px) and (min-height: 500px) {
     html,
     body {
         font-size: 18px;
@@ -873,26 +673,6 @@ a {
         width: 500px;
     }
     
-    #game-box {
-        padding: 5px;
-        width: 500px;
-        height: 500px;
-    }
-    
-    #game-over-box p {
-        font-size: 75px;
-        margin-top: 20px;
-        margin-bottom: 50px;
-    }
-    
-    #game-over-box img {
-        width: 150px;
-        margin-bottom: 70px;
-    }
-    
-    #game-over-box .twitter-share-button {
-        margin-top: 10px;
-    }
     
     #demo-game {
         height: 48px;
@@ -905,103 +685,6 @@ a {
         padding: 5px;
     }
     
-    .cell {
-        width: 122.5px;
-        height: 122.5px;
-        padding: 5px;
-    }
-    
-    .tile,
-    .tile .tile-inner {
-        width: 113.5px;
-        height: 113.5px;
-        line-height: 118px;
-    }
-    
-    .tile.a {
-        -webkit-transform: translate(4.5px, 4.5px);
-        -moz-transform: translate(4.5px, 4.5px);
-        transform: translate(4.5px, 4.5px);
-    }
-    .tile.e {
-        -webkit-transform: translate(4.5px, 127px);
-        -moz-transform: translate(4.5px, 127px);
-        transform: translate(4.5px, 127px);
-    }
-    .tile.i {
-        -webkit-transform: translate(4.5px, 249.5px);
-        -moz-transform: translate(4.5px, 249.5px);
-        transform: translate(4.5px, 249.5px);
-    }
-    .tile.m {
-        -webkit-transform: translate(4.5px, 372px);
-        -moz-transform: translate(4.5px, 372px);
-        transform: translate(4.5px, 372px);
-    }
-    .tile.b {
-        -webkit-transform: translate(127px, 4.5px);
-        -moz-transform: translate(127px, 4.5px);
-        transform: translate(127px, 4.5px);
-    }
-    .tile.f {
-        -webkit-transform: translate(127px, 127px);
-        -moz-transform: translate(127px, 127px);
-        transform: translate(127px, 127px);
-    }
-    .tile.j {
-        -webkit-transform: translate(127px, 249.5px);
-        -moz-transform: translate(127px, 249.5px);
-        transform: translate(127px, 249.5px);
-    }
-    .tile.n {
-        -webkit-transform: translate(127px, 372px);
-        -moz-transform: translate(127px, 372px);
-        transform: translate(127px, 372px);
-    }
-    .tile.c {
-        -webkit-transform: translate(249.5px, 4.5px);
-        -moz-transform: translate(249.5px, 4.5px);
-        transform: translate(249.5px, 4.5px);
-    }
-    .tile.g {
-        -webkit-transform: translate(249.5px, 127px);
-        -moz-transform: translate(249.5px, 127px);
-        transform: translate(249.5px, 127px);
-    }
-    .tile.k {
-        -webkit-transform: translate(249.5px, 249.5px);
-        -moz-transform: translate(249.5px, 249.5px);
-        transform: translate(249.5px, 249.5px);
-    }
-    .tile.o {
-        -webkit-transform: translate(249.5px, 372px);
-        -moz-transform: translate(249.5px, 372px);
-        transform: translate(249.5px, 372px);
-    }
-    .tile.d {
-        -webkit-transform: translate(372px, 4.5px);
-        -moz-transform: translate(372px, 4.5px);
-        transform: translate(372px, 4.5px);
-    }
-    .tile.h {
-        -webkit-transform: translate(372px, 127px);
-        -moz-transform: translate(372px, 127px);
-        transform: translate(372px, 127px);
-    }
-    .tile.l {
-        -webkit-transform: translate(372px, 249.5px);
-        -moz-transform: translate(372px, 249.5px);
-        transform: translate(372px, 249.5px);
-    }
-    .tile.p {
-        -webkit-transform: translate(372px, 372px);
-        -moz-transform: translate(372px, 372px);
-        transform: translate(372px, 372px);
-    }
-    
-    .tile .tile-inner {
-        font-size: 40px;
-    }
     
     #instruction {
         padding: 5px 0;
