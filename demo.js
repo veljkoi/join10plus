@@ -78,6 +78,8 @@ class Demo {
      */
     showArrow(cell, direction) {
         const arrow = document.getElementById(direction);
+        const {row, column} = this.game.cells[cell];
+        arrow.style.setProperty('--arrow-track', direction === 'l' || direction === 'r' ? row : column);
         arrow.classList.add(cell);
 
         if (!freeze) {

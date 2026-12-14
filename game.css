@@ -230,6 +230,19 @@ a {
     display: block;
 }
 
+.arrow.up-down {
+    width: calc(var(--cell-size) * 0.65);
+    left: calc(var(--board-padding) + (var(--arrow-track) + 0.5) * var(--cell-size));
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.arrow.left-right {
+    height: calc(var(--cell-size) * 0.65);
+    top: calc(var(--board-padding) + (var(--arrow-track) + 0.5) * var(--cell-size));
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
 
 #grid {
     position: absolute;
@@ -416,223 +429,7 @@ a {
     user-select: none;
 }
 
-@media screen and (width < 500px) and (orientation: portrait) {
-    html,
-    body {
-        font-size: 3.6vw;
-    }
-    
-    .column {
-        width: 39vw;
-        height: 10vw;
-        padding: 1vw;
-        margin-right: 1vw;
-        margin-bottom: 1vw;
-    }
-
-    .button {
-        line-height: 4vw;
-    }
-    
-    #new-game {
-        width: 16vw;
-        height: 12vw;
-        padding: 2vw;
-    }
-    
-    #demo-game {
-        height: 9.6vw;
-        padding: 3vw;
-    }
-    
-    #stop-demo-game {
-        width: 16vw;
-        height: 9.6vw;
-        padding: 1vw;
-    }
-    
-    .label {
-        font-size: 3.2vw;
-    }
-    
-    .value {
-        font-size: 6.4vw;
-        line-height: 4.8vw;
-    }
-    
-    #container {
-        width: 100vw;
-    }
-    
-    #game-box {
-        --board-limit: min(100vw, max(120px, calc(100dvh - 25vw)));
-    }
-    
-    
-    
-    #instruction {
-        margin-bottom: 2vw;
-        padding:1vw;
-        padding-right: 0;
-    }
-    
-    #instruction img {
-        width: 9vw;
-        height: 9vw;
-        float: left;
-        margin-right: 2vw;
-    }
-    
-    .arrow.up-down {
-        width: 16vw;
-        top: 38.57vw;
-    }
-    .arrow.up-down.a {
-        left: 5.25vw;
-    }
-    .arrow.up-down.b {
-        left: 29.75vw;
-    }
-    .arrow.up-down.c {
-        left: 54.25vw;
-    }
-    .arrow.up-down.d {
-        left: 78.75vw;
-    }
-
-    .arrow.left-right {
-        height: 16vw;
-        left: 38.57vw;
-    }
-    .arrow.left-right.a {
-        top: 5.25vw;
-    }
-    .arrow.left-right.e {
-        top: 29.75vw;
-    }
-    .arrow.left-right.i {
-        top: 54.25vw;
-    }
-    .arrow.left-right.m {
-        top: 78.75vw;
-    }
-}
-
-@media screen and (height < 500px) and (orientation: landscape) {
-    html,
-    body {
-        font-size: 3.6vh;
-    }
-    
-    #score-box {
-        display: inline-block;
-        margin-bottom: 1vh;
-        margin-left: 1vh;
-    }
-    
-    .column {
-        width: 39vh;
-        height: 10vh;
-        padding: 1vh;
-        margin-right: 0;
-        margin-bottom: 1vh;
-        float: none;
-    }
-    
-    .button {
-        height: 12vh;
-        padding: 2vh;
-        line-height: 4vh;
-    }
-    
-    #new-game {
-        width: 41vh;
-        padding: 1vh;
-        padding-top: 3.8vh;
-        font-size: 6.4vh;
-    }
-    
-    #demo-game,
-    #stop-demo-game {
-        width: 41vh;
-        font-size: 6.4vh;
-        padding: 1vh;
-        padding-top: 3.8vh;
-        position: absolute;
-        top: 65vh;
-        left: 101vh;
-    }
-    
-    .label {
-        font-size: 3.2vh;
-    }
-    
-    .value {
-        font-size: 6.4vh;
-        line-height: 4.8vh;
-    }
-    
-    #container {
-        width: 100%;
-    }
-    
-    #game-box {
-        float: left;
-        --board-limit: min(100dvh, 60vw);
-    }
-    
-    
-    
-    #instruction {
-        display: table;
-        width: 39vh;
-        padding-left: 2vh;
-    }
-    
-    #instruction img {
-        width: 9vh;
-        height: 9vh;
-        float: left;
-        margin-right: 2vh;
-    }
-    
-    .arrow.up-down {
-        width: 16vh;
-        top: 38.57vh;
-    }
-    .arrow.up-down.a {
-        left: 5.25vh;
-    }
-    .arrow.up-down.b {
-        left: 29.75vh;
-    }
-    .arrow.up-down.c {
-        left: 54.25vh;
-    }
-    .arrow.up-down.d {
-        left: 78.75vh;
-    }
-
-    .arrow.left-right {
-        height: 16vh;
-        left: 38.57vh;
-    }
-    .arrow.left-right.a {
-        top: 5.25vh;
-    }
-    .arrow.left-right.e {
-        top: 29.75vh;
-    }
-    .arrow.left-right.i {
-        top: 54.25vh;
-    }
-    .arrow.left-right.m {
-        top: 78.75vh;
-    }
-    
-}
-
-@media screen and (min-width: 500px) and (min-height: 500px) {
+@media screen and (min-width: 500px) and (min-height: 500px) and (not (pointer: coarse)) {
     html,
     body {
         font-size: 18px;
@@ -696,38 +493,109 @@ a {
         float: left;
         margin-right: 10px;
     }
-    
-    .arrow.up-down {
-        width: 80px;
-        top: 192.86px;
-    }
-    .arrow.up-down.a {
-        left: 26.25px;
-    }
-    .arrow.up-down.b {
-        left: 148.75px;
-    }
-    .arrow.up-down.c {
-        left: 271.25px;
-    }
-    .arrow.up-down.d {
-        left: 393.75px;
+}
+
+@media screen and (width < 500px), screen and (height < 500px), screen and (pointer: coarse) {
+    #container {
+        display: grid;
+        grid-template:
+            "score" auto
+            "play" minmax(0, 1fr)
+            "instructions" auto / minmax(0, 1fr);
+        gap: 4px;
+        height: 100dvh;
+        font-size: clamp(14px, 2.8vmin, 18px);
     }
 
-    .arrow.left-right {
-        height: 80px;
-        left: 192.86px;
+    #score-box {
+        grid-area: score;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+        gap: 4px;
     }
-    .arrow.left-right.a {
-        top: 26.25px;
+
+    .column {
+        padding: 4px 8px;
+        overflow-wrap: anywhere;
     }
-    .arrow.left-right.e {
-        top: 148.75px;
+
+    .value {
+        font-size: 1.4em;
+        line-height: 1.1;
     }
-    .arrow.left-right.i {
-        top: 271.25px;
+
+    #new-game {
+        display: grid;
+        place-items: center;
+        min-height: 44px;
     }
-    .arrow.left-right.m {
-        top: 393.75px;
+
+    #play-area {
+        grid-area: play;
+        display: grid;
+        place-items: center;
+        container-type: size;
+    }
+
+    #game-box {
+        --board-edge: 0.04;
+        --board-padding: calc(var(--cell-size) * var(--board-edge));
+        --cell-size: min(
+            calc(100cqw / (var(--columns) + 2 * var(--board-edge))),
+            calc(100cqh / (var(--rows) + 2 * var(--board-edge)))
+        );
+    }
+
+    #instruction {
+        grid-area: instructions;
+        display: grid;
+        grid-template-areas: "logo text demo";
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        padding: 4px;
+    }
+
+    #instruction img {
+        grid-area: logo;
+        width: 2em;
+    }
+
+    .instruction-text {
+        grid-area: text;
+    }
+
+    #demo-game,
+    #stop-demo-game {
+        grid-area: demo;
+        align-content: center;
+        min-width: 7.5em;
+        min-height: 44px;
+        padding: 4px 8px;
+    }
+
+    @media (orientation: landscape) {
+        #container {
+            grid-template:
+                "play score" auto
+                "play instructions" minmax(0, 1fr) / minmax(0, 1fr) clamp(176px, 27vw, 260px);
+        }
+
+        #score-box {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        #new-game {
+            grid-column: 1 / -1;
+        }
+
+        #instruction {
+            grid-template-areas:
+                "text text"
+                "logo demo";
+            grid-template-columns: auto minmax(0, 1fr);
+            align-content: start;
+        }
     }
 }
