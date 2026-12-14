@@ -53,37 +53,40 @@
                 
             </div>
             
-            <p id="configuration-error" class="hidden" role="alert"></p>
-            <div id="game-box">
-                
-                <div id="demo-box" class="hidden">
-                    <img src="left.png" id="l" class="arrow left-right">
-                    <img src="right.png" id="r" class="arrow left-right">
-                    <img src="down.png" id="d" class="arrow up-down">
-                    <img src="up.png" id="u" class="arrow up-down">
+            <div id="play-area">
+                <p id="configuration-error" class="hidden" role="alert"></p>
+                <div id="game-box">
+
+                    <div id="demo-box" class="hidden">
+                        <img src="left.png" id="l" class="arrow left-right">
+                        <img src="right.png" id="r" class="arrow left-right">
+                        <img src="down.png" id="d" class="arrow up-down">
+                        <img src="up.png" id="u" class="arrow up-down">
+                    </div>
+
+                    <div id="game-over-box">
+                        <p>GAME OVER!</p>
+                        <img src="logo.png">
+                        <br>
+                        <div class="fb-like" data-href="http://game5plus.com" data-layout="button_count" data-action="like" data-show-faces="true" data-share="true"></div>
+                        <br>
+                        <a href="https://twitter.com/share" class="twitter-share-button">Tweet</a>
+                        <script>!function(d,s,id){let js,fjs=d.getElementsByTagName(s)[0],p=/^http:/.test(d.location)?'http':'https';if(!d.getElementById(id)){js=d.createElement(s);js.id=id;js.src=p+'://platform.twitter.com/widgets.js';fjs.parentNode.insertBefore(js,fjs);}}(document, 'script', 'twitter-wjs');</script>
+                    </div>
+
+                    <div id="grid"></div>
+
+                    <div id="tile-box"></div>
+
                 </div>
-                
-                <div id="game-over-box">
-                    <p>GAME OVER!</p>
-                    <img src="logo.png">
-                    <br>
-                    <div class="fb-like" data-href="http://game5plus.com" data-layout="button_count" data-action="like" data-show-faces="true" data-share="true"></div>
-                    <br>
-                    <a href="https://twitter.com/share" class="twitter-share-button">Tweet</a>
-                    <script>!function(d,s,id){let js,fjs=d.getElementsByTagName(s)[0],p=/^http:/.test(d.location)?'http':'https';if(!d.getElementById(id)){js=d.createElement(s);js.id=id;js.src=p+'://platform.twitter.com/widgets.js';fjs.parentNode.insertBefore(js,fjs);}}(document, 'script', 'twitter-wjs');</script>
-                </div>
-                
-                <div id="grid"></div>
-                
-                <div id="tile-box"></div>
-                
+
             </div>
-            
+
             <p id="instruction">
                 <img src="logo.png">
                 <span id="demo-game" class="button">DEMO</span>
                 <span id="stop-demo-game" class="button hidden">STOP DEMO</span>
-                Swipe rows and columns to move tiles. Join at least <span id="minimum-group-size"></span> tiles of the same color and score.
+                <span class="instruction-text">Swipe rows and columns to move tiles. Join at least <span id="minimum-group-size"></span> tiles of the same color and score.</span>
             </p>
             
         </div>
