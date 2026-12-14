@@ -4,8 +4,8 @@ const gameRules = {
     rows: 7,
     columns: 4,
     colorCount: 3,
-    minimumGroupSize: 10,
-    scoreHitsPerLevel: 15
+    minimumGroupSize: 9,
+    scoreHitsPerLevel: 5
 };
 
 // Keep the original color indices for saved games and the recorded demo.
