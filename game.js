@@ -1,10 +1,10 @@
 const freeze = false;
 
 const gameRules = {
-    rows: 7,
+    rows: 6,
     columns: 4,
     colorCount: 3,
-    minimumGroupSize: 9,
+    minimumGroupSize: 8,
     scoreHitsPerLevel: 5
 };
 
