@@ -18,4 +18,4 @@ A swipe that scores points by clearing one or more **Joined groups**. Each scori
 
 **Difficulty level**
 
-A stage that determines how strongly new tile colors favor colors with fewer tiles on the grid. The game advances after a set number of **Score hits**, up to four increases.
+A stage that determines how tile counts on the grid influence the colors of new tiles. Early levels favor colors with more tiles, the middle level gives every color equal odds, and late levels favor colors with fewer tiles. The game advances after a set number of **Score hits**, up to the configured number of increases.

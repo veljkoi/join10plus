@@ -3,9 +3,10 @@ const freeze = false;
 const gameRules = {
     rows: 6,
     columns: 4,
-    colorCount: 2,
-    minimumGroupSize: 13,
-    scoreHitsPerLevel: 5
+    colorCount: 3,
+    minimumGroupSize: 8,
+    scoreHitsPerLevel: 5,
+    difficultySteps: 8
 };
 
 // Keep the original color indices for saved games and the recorded demo.
@@ -21,7 +22,8 @@ function validateGameRules(rules) {
         columns: [4, 8],
         colorCount: [1, tilePalette.length],
         minimumGroupSize: [1, rules.rows * rules.columns],
-        scoreHitsPerLevel: [1, Number.MAX_SAFE_INTEGER]
+        scoreHitsPerLevel: [1, Number.MAX_SAFE_INTEGER],
+        difficultySteps: [2, Number.MAX_SAFE_INTEGER]
     };
 
     for (const [name, [min, max]] of Object.entries(bounds)) {
@@ -29,6 +31,9 @@ function validateGameRules(rules) {
         if (!Number.isInteger(value) || value < min || value > max) {
             throw new RangeError(`${name} must be an integer from ${min} through ${max} (received ${value}).`);
         }
+    }
+    if (rules.difficultySteps % 2 !== 0) {
+        throw new RangeError('difficultySteps must be even so the middle level has equal odds.');
     }
 }
 
@@ -475,17 +480,31 @@ class Game {
             return this.demo.color;
         }
 
-        const {colorCount, scoreHitsPerLevel} = this.rules;
-        const poolShare = Math.min(4, Math.floor(this.scoreHits / scoreHitsPerLevel)) / 4;
-        const remaining = this.colorPool.map(count => Math.max(0, count));
-        const pool = remaining.reduce((total, count) => total + count, 0);
+        const {colorCount, scoreHitsPerLevel, difficultySteps} = this.rules;
+        const level = Math.min(difficultySteps, Math.floor(this.scoreHits / scoreHitsPerLevel));
+        const midpoint = difficultySteps / 2;
+        const bias = (level - midpoint) / midpoint;
+        let weights;
+        if (bias < 0) {
+            // Give each color a base weight so absent colors can still spawn.
+            weights = Array(colorCount).fill(1);
+            for (const tile of Object.values(this.tiles)) {
+                if (tile) {
+                    weights[tile.color]++;
+                }
+            }
+        } else {
+            weights = this.colorPool.map(count => Math.max(0, count));
+        }
+        const totalWeight = weights.reduce((total, weight) => total + weight, 0);
+        const weightedShare = Math.abs(bias);
         const uniformShare = 1 / colorCount;
         const draw = Math.random();
         let boundary = 0;
         let color = 0;
         for (; color < colorCount - 1; color++) {
-            const poolWeight = pool > 0 ? remaining[color] / pool : uniformShare;
-            boundary += (1 - poolShare) * uniformShare + poolShare * poolWeight;
+            const weightedProbability = totalWeight > 0 ? weights[color] / totalWeight : uniformShare;
+            boundary += (1 - weightedShare) * uniformShare + weightedShare * weightedProbability;
             if (draw < boundary) {
                 break;
             }
