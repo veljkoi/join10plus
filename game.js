@@ -60,8 +60,6 @@ class Game {
 
         // Mapping tiles to cells
         this.tiles;
-        // Remaining supply used to weight random tile colors.
-        this.colorPool;
 
         this.score;
         // Count each scoring swipe once.
@@ -125,9 +123,6 @@ class Game {
         this.tiles = Object.fromEntries(Object.keys(this.cells).map(key => [key, null]));
 
         this.score = 0;
-        const {rows, columns, colorCount} = this.rules;
-        const colorSupply = Math.max(10, Math.ceil(rows * columns / colorCount));
-        this.colorPool = Array(colorCount).fill(colorSupply);
         this.updateScoreDisplay();
         this.gameOver = false;
         this.blockMove = false;
@@ -145,7 +140,6 @@ class Game {
 
         return {
             tiles: this.parseSave(localStorage.getItem('tiles')),
-            colorPool: this.parseSave(localStorage.getItem('colorPool')),
             gameOver: localStorage.getItem('gameOver') === 'true',
             score: Number(localStorage.getItem('score')),
             best: Number(localStorage.getItem('best')),
@@ -162,7 +156,7 @@ class Game {
     }
 
     restoreState() {
-        const {tiles, colorPool, gameOver, score, best, scoreHits} = this.readSave();
+        const {tiles, gameOver, score, best, scoreHits} = this.readSave();
         if (Array.isArray(tiles)) {
             for (const tile of tiles) {
                 if (tile && Object.hasOwn(this.cells, tile.cell) && this.tiles[tile.cell] === null &&
@@ -171,11 +165,6 @@ class Game {
                 }
             }
         }
-        if (Array.isArray(colorPool) && colorPool.length === this.rules.colorCount &&
-            colorPool.every(count => Number.isSafeInteger(count))) {
-            this.colorPool = colorPool;
-        }
-
         this.best = Number.isSafeInteger(best) && best >= 0 ? best : 0;
         this.bestDisplay.textContent = this.best;
         this.score = Number.isSafeInteger(score) && score >= 0 ? score : 0;
@@ -206,8 +195,7 @@ class Game {
             score: this.score,
             best: this.best,
             gameOver: this.gameOver,
-            scoreHits: this.scoreHits,
-            colorPool: this.colorPool
+            scoreHits: this.scoreHits
         }));
     }
 
@@ -484,33 +472,28 @@ class Game {
         const level = Math.min(difficultySteps, Math.floor(this.scoreHits / scoreHitsPerLevel));
         const midpoint = difficultySteps / 2;
         const bias = (level - midpoint) / midpoint;
-        let weights;
-        if (bias < 0) {
-            // Give each color a base weight so absent colors can still spawn.
-            weights = Array(colorCount).fill(1);
-            for (const tile of Object.values(this.tiles)) {
-                if (tile) {
-                    weights[tile.color]++;
-                }
+        const counts = Array(colorCount).fill(0);
+        for (const tile of Object.values(this.tiles)) {
+            if (tile) {
+                counts[tile.color]++;
             }
-        } else {
-            weights = this.colorPool.map(count => Math.max(0, count));
         }
+
+        const maxCount = Math.max(...counts);
+        // The base weight keeps every color eligible at the strongest bias.
+        const weights = counts.map(count => 2 + (bias < 0 ? count : maxCount - count));
         const totalWeight = weights.reduce((total, weight) => total + weight, 0);
         const weightedShare = Math.abs(bias);
-        const uniformShare = 1 / colorCount;
+        const uniformContribution = (1 - weightedShare) / colorCount;
         const draw = Math.random();
         let boundary = 0;
-        let color = 0;
-        for (; color < colorCount - 1; color++) {
-            const weightedProbability = totalWeight > 0 ? weights[color] / totalWeight : uniformShare;
-            boundary += (1 - weightedShare) * uniformShare + weightedShare * weightedProbability;
+        for (let color = 0; color < colorCount - 1; color++) {
+            boundary += uniformContribution + weightedShare * (weights[color] / totalWeight);
             if (draw < boundary) {
-                break;
+                return color;
             }
         }
-        this.colorPool[color]--;
-        return color;
+        return colorCount - 1;
     }
 
     checkJoinedGroups(movedCells) {
@@ -546,9 +529,6 @@ class Game {
                     element.classList.add(freeze ? 'tile-joinedf' : 'tile-joined');
                     removedTiles.push(element);
                 });
-                if (!this.demo.running) {
-                    this.colorPool[color] += group.length;
-                }
             }
         }
 
