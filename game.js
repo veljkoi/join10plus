@@ -3,8 +3,8 @@ const freeze = false;
 const gameRules = {
     rows: 6,
     columns: 4,
-    colorCount: 3,
-    minimumGroupSize: 8,
+    colorCount: 4,
+    minimumGroupSize: 6,
     scoreHitsPerLevel: 5,
     difficultySteps: 8
 };
