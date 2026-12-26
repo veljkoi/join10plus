@@ -11,6 +11,7 @@ class Demo {
 
         this.delay = 1200;
         this.intervalId;
+        this.moveTimeout;
         this.running = 0;
     }
 
@@ -24,31 +25,31 @@ class Demo {
         this.game.stopDemoButton.classList.remove('hidden');
 
         const move = () => {
+            if (this.game.landscapeMobile.matches) {
+                return;
+            }
 
             if (this.index === this.length) {
                 this.stop();
                 return false;
             }
 
-            const move = this.moves[this.index];
-            this.index++;
-            const cell = move[0];
-            const direction = move[1];
-            this.color = move[2];
+            const [cell, direction, color] = this.moves[this.index];
 
             this.showArrow(cell, direction);
             if (freeze) {
                 this.stop();
                 return false;
             }
-            setTimeout(
-                () => {
-                    if (this.running) {
-                        this.game.moveTiles(cell, direction);
-                    }
-                },
-                300
-            );
+            this.moveTimeout = setTimeout(() => {
+                if (this.game.landscapeMobile.matches) {
+                    return;
+                }
+
+                this.color = color;
+                this.index++;
+                this.game.moveTiles(cell, direction);
+            }, 300);
         };
 
         this.index = 0;
@@ -68,6 +69,7 @@ class Demo {
     stop() {
         this.running = 0;
         clearInterval(this.intervalId);
+        clearTimeout(this.moveTimeout);
 
         this.game.demoButton.classList.remove('hidden');
         this.game.stopDemoButton.classList.add('hidden');
