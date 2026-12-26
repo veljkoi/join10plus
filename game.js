@@ -11,7 +11,14 @@ const gameRules = {
 
 // Keep the original color indices for saved games and the recorded demo.
 const tilePalette = [
-    'white', 'red', 'blue', '#218739', '#ffcc32', '#aa36bf', '#21b5b5', '#f48827'
+    {color: '#7ce9c2', mark: '●'},
+    {color: '#ffc66d', mark: '▲'},
+    {color: '#b9a7ff', mark: '◆'},
+    {color: '#9fdb6f', mark: '■'},
+    {color: '#ff91a5', mark: '✦'},
+    {color: '#7cd9ff', mark: '✚'},
+    {color: '#f499d7', mark: '✕'},
+    {color: '#ff9a76', mark: '○'}
 ];
 const directions = {l: [0, -1], r: [0, 1], u: [-1, 0], d: [1, 0]};
 const legacyStorageKey = 'game:4,4,3,5,15';
@@ -57,6 +64,7 @@ class Game {
 
         this.demoBox = document.getElementById('demo-box');
         this.demo = null;
+        this.landscapeMobile = window.matchMedia('(orientation: landscape) and (pointer: coarse)');
 
         // Mapping tiles to cells
         this.tiles;
@@ -84,9 +92,9 @@ class Game {
 
     createGrid() {
         const {rows, columns} = this.rules;
-        const gameBox = this.grid.parentElement;
-        gameBox.style.setProperty('--rows', rows);
-        gameBox.style.setProperty('--columns', columns);
+        const playArea = document.getElementById('play-area');
+        playArea.style.setProperty('--rows', rows);
+        playArea.style.setProperty('--columns', columns);
 
         this.cells = {};
         this.board = Array.from({length: rows}, (_, row) =>
@@ -204,6 +212,11 @@ class Game {
      * @returns {undefined}
      */
     bindEvents() {
+        this.landscapeMobile.addEventListener('change', () => {
+            this.touchStartParams.cell = null;
+            this.blockMove = false;
+        });
+
         // NEW GAME button
         this.newGameButton.onclick = () => {
             this.newGame();
@@ -429,6 +442,10 @@ class Game {
     }
 
     moveTiles(key, direction) {
+        if (this.landscapeMobile.matches) {
+            return;
+        }
+
         const {row, column} = this.cells[key];
         const line = direction === 'l' || direction === 'r'
             ? this.board[row]
@@ -580,11 +597,12 @@ class Tile {
         this.color = color;
         this.element = document.createElement('div');
         this.element.className = 'tile';
-        this.element.style.setProperty('--tile-color', tilePalette[color]);
+        this.element.style.setProperty('--tile-color', tilePalette[color].color);
         this.move(cell);
 
         const innerElement = document.createElement('div');
         innerElement.className = 'tile-inner';
+        innerElement.dataset.mark = tilePalette[color].mark;
         this.element.appendChild(innerElement);
         tileBox.appendChild(this.element);
     }

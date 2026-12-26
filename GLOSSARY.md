@@ -1,4 +1,4 @@
-# 5+ Puzzle Game
+# JOIN12+
 
 Players swipe rows and columns to join tiles of the same color and score points.
 
