@@ -12,6 +12,14 @@ The new tile that slides into the selected row or column from the edge opposite 
 
 A set of same-color tiles connected through shared edges.
 
+**Group size badge**
+
+A number showing how many tiles belong to one **Joined group** of 7 or more tiles. During a **Swipe preview**, the badge also shows groups that would score.
+
+**Swipe preview**
+
+A view of how the visible tiles would be grouped if the player completed the swipe. The **Incoming tile** stays hidden and does not count toward any group in the preview.
+
 **Minimum group size**
 
 The fewest tiles a **Joined group** must contain to score and be cleared from the grid.
