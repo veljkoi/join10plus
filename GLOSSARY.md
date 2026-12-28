@@ -4,6 +4,10 @@ Players swipe rows and columns to join tiles of the same color and score points.
 
 ## Language
 
+**Incoming tile**
+
+The new tile that slides into the selected row or column from the edge opposite the swipe direction. Its color and symbol stay hidden until the player commits the swipe.
+
 **Joined group**
 
 A set of same-color tiles connected through shared edges.
