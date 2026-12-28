@@ -76,10 +76,7 @@ class Game {
         this.best = 0;
         // game-over flag
         this.gameOver;
-        // Moving tiles is blocked
-        this.blockMove;
-        // Cell key and coordinates where a swipe/drag started
-        this.touchStartParams = {cell: null, x: null, y: null};
+        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
         this.demo = new Demo(this);
 
@@ -119,7 +116,10 @@ class Game {
      * @returns {undefined}
      */
     reset() {
-        clearTimeout(this.clearAnimation);
+        cancelAnimationFrame(this.slideFrame);
+        this.slideFrame = null;
+        this.drag = null;
+        this.queuedMove = null;
         this.clearAnimation = null;
         this.gameOverBox.classList.remove('game-over');
         this.demoBox.classList.add('hidden');
@@ -133,7 +133,6 @@ class Game {
         this.score = 0;
         this.updateScoreDisplay();
         this.gameOver = false;
-        this.blockMove = false;
         this.scoreHits = 0;
     }
 
@@ -213,8 +212,8 @@ class Game {
      */
     bindEvents() {
         this.landscapeMobile.addEventListener('change', () => {
-            this.touchStartParams.cell = null;
-            this.blockMove = false;
+            this.cancelDrag();
+            this.queuedMove = null;
         });
 
         // NEW GAME button
@@ -234,70 +233,13 @@ class Game {
             this.restoreState();
         };
 
-
-        // TOUCH EVENTS
-
-        this.ms = window.navigator.msPointerEnabled;
-        let touchStartEvent, touchMoveEvent, touchEndEvent;
-
-        if (this.ms) {
-            touchStartEvent = "MSPointerDown";
-            touchMoveEvent = "MSPointerMove";
-            touchEndEvent = "MSPointerUp";
-        } else {
-            touchStartEvent = "touchstart";
-            touchMoveEvent = "touchmove";
-            touchEndEvent = "touchend";
-        }
-
-        // Grid
-        this.grid.addEventListener(touchStartEvent, (event) => {
-            this.touchStartHandler(event, 1);
+        this.grid.addEventListener('pointerdown', event => this.startDrag(event));
+        this.grid.addEventListener('pointermove', event => this.updateDrag(event));
+        this.grid.addEventListener('pointerup', event => this.endDrag(event));
+        this.grid.addEventListener('lostpointercapture', event => {
+            if (this.drag?.id === event.pointerId) this.cancelDrag();
         });
-        this.grid.addEventListener(touchMoveEvent, (event) => {
-            event.preventDefault();
-        });
-        this.grid.addEventListener(touchEndEvent, (event) => {
-            this.touchEndHandler(event);
-        });
-
-        // Tiles
-        this.tileBox.addEventListener(touchStartEvent, (event) => {
-            this.touchStartHandler(event, 0);
-        });
-        this.tileBox.addEventListener(touchMoveEvent, (event) => {
-            event.preventDefault();
-        });
-        this.tileBox.addEventListener(touchEndEvent, (event) => {
-            this.touchEndHandler(event);
-        });
-
-
-        // MOUSE EVENTS
-
-        document.addEventListener('mousedown', () => {
-            this.touchStartParams.cell = null;
-        });
-        document.addEventListener('mouseup', () => {
-            this.touchStartParams.cell = null;
-            this.blockMove = false;
-        });
-
-        // Grid
-        this.grid.addEventListener('mousedown', (event) => {
-            this.mouseDownHandler(event, 1);
-        });
-        this.grid.addEventListener('mouseup', (event) => {
-            this.mouseUpHandler(event);
-        });
-
-        // Tiles
-        this.tileBox.addEventListener('mousedown', (event) => {
-            this.mouseDownHandler(event, 0);
-        });
-        this.tileBox.addEventListener('mouseup', (event) => {
-            this.mouseUpHandler(event);
-        });
+        window.addEventListener('blur', () => this.cancelDrag());
     }
 
     /**
@@ -316,168 +258,177 @@ class Game {
         this.saveState();
     }
 
-    /**
-     * Save cell and coordinates where the event occurred
-     * @param {Object} event Event object
-     * @param {Boolean} targetIsGrid Target of the event is the grid
-     *                               (false if target is a tile)
-     * @returns {undefined}
-     */
-    touchStartHandler(event, targetIsGrid) {
-        if (this.blockMove || this.clearAnimation || this.gameOver) {
-            this.touchStartParams.cell = null;
-        } else {
+    startDrag(event) {
+        const key = event.target.dataset.cell;
+        if (!key || event.button !== 0 || this.drag || this.queuedMove || this.clearAnimation ||
+            this.gameOver || this.demo.running || this.landscapeMobile.matches) return;
 
-            if (targetIsGrid) {
-                this.touchStartParams.cell = event.target.dataset.cell;
-            } else {
-                this.touchStartParams.cell = event.target.closest('.tile')?.dataset.cell;
-            }
-
-            if (this.touchStartParams.cell) {
-                this.blockMove = true;
-
-                if (this.ms) {
-                    this.touchStartParams.x = event.pageX;
-                    this.touchStartParams.y = event.pageY;
-                } else {
-                    this.touchStartParams.x = event.changedTouches[0].clientX;
-                    this.touchStartParams.y = event.changedTouches[0].clientY;
-                }
-            }
-        }
-
-        event.preventDefault();
+        this.grid.setPointerCapture(event.pointerId);
+        this.drag = {
+            id: event.pointerId, key, x: event.clientX, y: event.clientY,
+            start: event.timeStamp, size: this.cellSize()
+        };
     }
 
-    /**
-     * Get new coordinates, get direction and move tiles
-     * @param {Object} event Event object
-     * @returns {undefined}
-     */
-    touchEndHandler(event) {
-        if (!this.touchStartParams.cell) {
+    cellSize() {
+        return this.grid.getBoundingClientRect().width / this.rules.columns;
+    }
 
-            if ((!this.ms && event.touches.length === 0) || event.targetTouches.length === 0) {
-                this.blockMove = false;
-            }
-            return;
+    updateDrag(event) {
+        const drag = this.drag;
+        if (!drag || event.pointerId !== drag.id) return;
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (!drag.axis) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
+            drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
         }
 
-        let x, y;
+        const horizontal = drag.axis === 'x';
+        const delta = horizontal ? dx : dy;
+        drag.distance = Math.abs(delta);
+        drag.direction = horizontal ? (delta > 0 ? 'r' : 'l') : (delta > 0 ? 'd' : 'u');
+        // A release can arrive without a corresponding move. Animate from the
+        // last preview rather than jumping straight to the release coordinates.
+        if (event.type === 'pointermove') this.previewDrag();
+    }
 
-        if (this.ms) {
-            x = event.pageX;
-            y = event.pageY;
-        } else {
-            x = event.changedTouches[0].clientX;
-            y = event.changedTouches[0].clientY;
+    previewDrag() {
+        const drag = this.drag;
+        if (!drag?.direction || this.slideFrame !== null) return;
+        if (drag.slide?.direction !== drag.direction) {
+            this.discardPreview();
+            drag.slide = this.planSlide(drag.key, drag.direction);
         }
+        const fraction = Math.min(1, drag.distance / drag.size);
+        const progress = drag.slide.incoming ? fraction : (this.reducedMotion.matches ? 0 : fraction * 0.1);
+        this.positionSlide(drag.slide, progress);
+    }
 
-        const dX = x - this.touchStartParams.x;
-        const absX = Math.abs(dX);
-
-        const dY = y - this.touchStartParams.y;
-        const absY = Math.abs(dY);
-
-        if (Math.max(absX, absY) > 10) {
-            const direction = absX > absY ? (dX > 0 ? 'r' : 'l') : (dY > 0 ? 'd' : 'u');
-            this.moveTiles(this.touchStartParams.cell, direction);
-        } else {
-            this.blockMove = false;
+    discardPreview() {
+        const slide = this.drag?.slide;
+        if (slide) {
+            this.positionSlide(slide, 0);
+            slide.incoming?.element.remove();
         }
     }
 
-    /**
-     * Save cell and coordinates where the event occurred
-     * @param {Object} event Event object
-     * @param {Boolean} targetIsGrid Target of the event is the grid
-     *                               (false if target is a tile)
-     * @returns {undefined}
-     */
-    mouseDownHandler(event, targetIsGrid) {
-        if (this.blockMove || this.clearAnimation || this.gameOver) {
-            this.touchStartParams.cell = null;
+    cancelDrag() {
+        this.discardPreview();
+        this.drag = null;
+    }
+
+    endDrag(event) {
+        if (event.pointerId !== this.drag?.id) return;
+        this.updateDrag(event);
+        const drag = this.drag;
+        if (drag.slide && drag.slide.direction !== drag.direction) {
+            this.discardPreview();
+            drag.slide = null;
+        }
+        this.drag = null;
+        if (!drag.direction) return;
+
+        const elapsed = event.timeStamp - drag.start;
+        const flick = drag.distance >= 10 && elapsed <= 180 && drag.distance >= elapsed * 0.5;
+        const commit = drag.distance >= drag.size * 0.3 || flick;
+        if (this.slideFrame !== null) {
+            if (commit) this.queuedMove = {key: drag.key, direction: drag.direction};
+        } else if (!drag.slide) {
+            if (commit) this.moveTiles(drag.key, drag.direction);
+        } else if (commit && drag.slide.incoming) {
+            this.commitSlide(drag.slide);
         } else {
-            event.stopPropagation();
-
-            if (targetIsGrid) {
-                this.touchStartParams.cell = event.target.dataset.cell;
-            } else {
-                this.touchStartParams.cell = event.target.closest('.tile')?.dataset.cell;
-            }
-
-            if (this.touchStartParams.cell) {
-                this.blockMove = true;
-            }
-
-            this.touchStartParams.x = event.clientX;
-            this.touchStartParams.y = event.clientY;
+            this.settle(drag.slide, () => drag.slide.incoming?.element.remove());
         }
     }
 
-    /**
-     * Get new coordinates, get direction and move tiles
-     * @param {Object} event Event object
-     * @returns {undefined}
-     */
-    mouseUpHandler(event) {
-        event.stopPropagation();
-
-        if (!this.touchStartParams.cell) {
-            return;
+    // Scan from the leading edge. Only tiles behind the first gap can advance.
+    planSlide(key, direction) {
+        const {row, column} = this.cells[key];
+        const [dy, dx] = directions[direction];
+        const line = dx ? this.board[row] : this.board.map(cells => cells[column]);
+        const cells = dx + dy > 0 ? line.slice().reverse() : line;
+        const gap = cells.findIndex(cell => !this.tiles[cell.key]);
+        const slide = {direction, dx, dy, moves: [], progress: 0, size: this.cellSize()};
+        if (gap === -1) {
+            // A full line resists dragging and has no destination cells.
+            slide.moves = cells.map(cell => ({tile: this.tiles[cell.key]}));
+            return slide;
         }
-
-        const dX = event.clientX - this.touchStartParams.x;
-        const absX = Math.abs(dX);
-        const dY = event.clientY - this.touchStartParams.y;
-        const absY = Math.abs(dY);
-
-        if (Math.max(absX, absY) > 10) {
-            const direction = absX > absY ? (dX > 0 ? 'r' : 'l') : (dY > 0 ? 'd' : 'u');
-            this.moveTiles(this.touchStartParams.cell, direction);
-        } else {
-            this.blockMove = false;
+        for (let i = gap + 1; i < cells.length; i++) {
+            const tile = this.tiles[cells[i].key];
+            if (tile) slide.moves.push({tile, target: cells[i - 1]});
         }
+        const target = cells.at(-1);
+        const origin = {row: target.row - dy, column: target.column - dx};
+        slide.incoming = new Tile(origin, null, this.tileBox);
+        slide.moves.push({tile: slide.incoming, target});
+        return slide;
+    }
+
+    positionSlide(slide, progress) {
+        slide.progress = progress;
+        const distance = slide.size * progress;
+        const offset = distance ? `${slide.dx * distance}px ${slide.dy * distance}px` : '';
+        for (const {tile} of slide.moves) tile.element.style.translate = offset;
     }
 
     moveTiles(key, direction) {
-        if (this.landscapeMobile.matches) {
-            return;
+        if (this.landscapeMobile.matches || this.gameOver || this.clearAnimation || this.slideFrame !== null) return;
+        const slide = this.planSlide(key, direction);
+        if (slide.incoming) this.commitSlide(slide);
+    }
+
+    commitSlide(slide) {
+        slide.incoming.reveal(this.generateRandomColor());
+        for (const {tile, target} of slide.moves) {
+            if (tile !== slide.incoming) this.tiles[tile.cell.key] = null;
+            this.tiles[target.key] = tile;
+            tile.move(target);
         }
-
-        const {row, column} = this.cells[key];
-        const line = direction === 'l' || direction === 'r'
-            ? this.board[row]
-            : this.board.map(cells => cells[column]);
-        const cells = direction === 'r' || direction === 'd' ? line.slice().reverse() : line;
-        const [rowStep, columnStep] = directions[direction];
-        const movedCells = [];
-
-        for (const cell of cells) {
-            const tile = this.tiles[cell.key];
-            const neighbor = this.board[cell.row + rowStep]?.[cell.column + columnStep];
-            if (tile && neighbor && !this.tiles[neighbor.key]) {
-                tile.move(neighbor);
-                this.tiles[cell.key] = null;
-                this.tiles[neighbor.key] = tile;
-                movedCells.push(neighbor);
-            }
-        }
-
-        const lastCell = cells[cells.length - 1];
-        if (this.tiles[lastCell.key]) {
-            this.blockMove = false;
-            return;
-        }
-
-        const color = this.generateRandomColor();
-        this.tiles[lastCell.key] = new Tile(lastCell, color, this.tileBox);
-        movedCells.push(lastCell);
-        this.checkJoinedGroups(movedCells);
-        this.gameOver = Object.values(this.tiles).every(tile => tile !== null);
-        this.gameOverBox.classList.toggle('game-over', this.gameOver);
+        // Persist the complete turn immediately, even if the page closes mid-slide.
+        const hit = this.checkJoinedGroups(slide.moves.map(move => move.target));
+        this.gameOver = Object.values(this.tiles).every(Boolean);
         this.saveState();
+        // Destinations are now the base positions. Offset back to the preview.
+        slide.progress -= 1;
+        this.settle(slide, () => {
+            this.gameOverBox.classList.toggle('game-over', this.gameOver);
+            if (hit) this.showHit(hit);
+        });
+    }
+
+    settle(slide, finish) {
+        const from = slide.progress;
+        const duration = slide.incoming ? 200 * Math.abs(from) : 130;
+        const start = performance.now();
+        const frame = now => {
+            const t = duration && !this.reducedMotion.matches
+                ? Math.min(1, Math.max(0, (now - start) / duration)) : 1;
+            if (t < 1) {
+                const eased = t * t * (3 - 2 * t);
+                this.positionSlide(slide, from * (1 - eased));
+                this.slideFrame = requestAnimationFrame(frame);
+                return;
+            }
+            this.positionSlide(slide, 0);
+            this.slideFrame = null;
+            finish();
+            this.resumeInput();
+        };
+        frame(start);
+    }
+
+    resumeInput() {
+        if (this.clearAnimation) {
+            this.cancelDrag();
+            return;
+        }
+        const queued = this.queuedMove;
+        this.queuedMove = null;
+        if (queued) this.moveTiles(queued.key, queued.direction);
+        else this.previewDrag();
     }
 
     generateRandomColor() {
@@ -540,30 +491,38 @@ class Game {
                 // Order the point labels from left to right, top to bottom.
                 group.sort((first, second) => first.row - second.row || first.column - second.column);
                 group.forEach(({key}, index) => {
-                    const {element} = this.tiles[key];
+                    removedTiles.push({element: this.tiles[key].element, number: index + 1});
                     this.tiles[key] = null;
-                    element.firstChild.textContent = index + 1;
-                    element.classList.add(freeze ? 'tile-joinedf' : 'tile-joined');
-                    removedTiles.push(element);
                 });
             }
         }
 
-        if (removedTiles.length === 0) {
-            this.blockMove = false;
-            return;
-        }
-
+        if (!removedTiles.length) return;
         this.score += points;
         this.scoreHits++;
+        this.best = Math.max(this.best, this.score);
+        return {points, removedTiles};
+    }
+
+    showHit({points, removedTiles}) {
         this.updateScoreDisplay(points);
-        this.clearAnimation = setTimeout(() => {
-            if (!freeze) {
-                removedTiles.forEach(element => element.remove());
-            }
+        for (const {element, number} of removedTiles) {
+            element.firstChild.textContent = number;
+            element.classList.add(freeze ? 'tile-joinedf' : 'tile-joined');
+        }
+        // All group members pop together. Wait for CSS to finish, including
+        // its numbering delay. Reduced motion still needs time to read numbers.
+        const pop = removedTiles[0].element.firstChild.getAnimations()
+            .find(animation => animation.animationName?.startsWith("pop"));
+        const done = pop ? pop.finished : new Promise(resolve => setTimeout(resolve, 650));
+        this.clearAnimation = done;
+        const complete = () => {
+            if (this.clearAnimation !== done) return;
+            if (!freeze) removedTiles.forEach(({element}) => element.remove());
             this.clearAnimation = null;
-            this.blockMove = false;
-        }, 600);
+            this.resumeInput();
+        };
+        done.then(complete, complete);
     }
 
     /**
@@ -584,32 +543,31 @@ class Game {
             this.scoreDisplay.appendChild(element);
         }
 
-        if (this.score > this.best) {
-            this.best = this.score;
-            this.bestDisplay.textContent = this.best;
-        }
+        this.bestDisplay.textContent = this.best;
     }
 }
 
-
 class Tile {
     constructor(cell, color, tileBox) {
-        this.color = color;
         this.element = document.createElement('div');
         this.element.className = 'tile';
-        this.element.style.setProperty('--tile-color', tilePalette[color].color);
+        this.inner = document.createElement('div');
+        this.inner.className = 'tile-inner';
+        this.element.appendChild(this.inner);
         this.move(cell);
-
-        const innerElement = document.createElement('div');
-        innerElement.className = 'tile-inner';
-        innerElement.dataset.mark = tilePalette[color].mark;
-        this.element.appendChild(innerElement);
+        if (color !== null) this.reveal(color);
         tileBox.appendChild(this.element);
+    }
+
+    reveal(color) {
+        this.color = color;
+        this.element.style.setProperty('--tile-color', tilePalette[color].color);
+        this.inner.dataset.mark = tilePalette[color].mark;
     }
 
     move(cell) {
         this.cell = cell;
-        this.element.dataset.cell = cell.key;
+        if (cell.key) this.element.dataset.cell = cell.key;
         this.element.style.setProperty('--row', cell.row);
         this.element.style.setProperty('--column', cell.column);
     }
