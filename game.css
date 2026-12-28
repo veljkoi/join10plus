@@ -265,6 +265,43 @@ body {
     line-height: 1;
 }
 
+.group-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 38%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #17243a;
+    color: white;
+    font-size: calc(var(--tile-size) * 0.22);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.group-badge.scoring {
+    background: #ffda54;
+    color: #17243a;
+    box-shadow: inset 0 0 0 1.5px #17243a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .group-badge.growing {
+        animation: badge-pulse 360ms ease-in-out;
+    }
+
+    .group-badge.breathing {
+        animation: badge-pulse 2.4s ease-in-out infinite;
+    }
+}
+
+@keyframes badge-pulse {
+    50% { transform: scale(1.12); }
+}
+
 .tile-joined .tile-inner {
     animation: pop 500ms ease 150ms forwards;
 }

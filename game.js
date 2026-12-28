@@ -1,4 +1,13 @@
 const freeze = false;
+const swipeThreshold = 0.3;
+const firstBadgeSize = 7;
+
+function centralCell(group) {
+    const row = group.reduce((sum, cell) => sum + cell.row, 0) / group.length;
+    const column = group.reduce((sum, cell) => sum + cell.column, 0) / group.length;
+    const distance = cell => (cell.row - row) ** 2 + (cell.column - column) ** 2;
+    return group.reduce((best, cell) => distance(cell) < distance(best) ? cell : best);
+}
 
 const gameRules = {
     rows: 7,
@@ -177,6 +186,7 @@ class Game {
         this.score = Number.isSafeInteger(score) && score >= 0 ? score : 0;
         this.scoreHits = Number.isSafeInteger(scoreHits) && scoreHits >= 0 ? scoreHits : 0;
         this.gameOver = gameOver === true;
+        this.renderBadges();
         this.gameOverBox.classList.toggle('game-over', this.gameOver);
         this.updateScoreDisplay();
     }
@@ -303,12 +313,32 @@ class Game {
         const fraction = Math.min(1, drag.distance / drag.size);
         const progress = drag.slide.incoming ? fraction : (this.reducedMotion.matches ? 0 : fraction * 0.1);
         this.positionSlide(drag.slide, progress);
+        if (drag.slide.incoming) this.previewBadges(drag.slide, fraction >= swipeThreshold);
+    }
+
+    previewBadges(slide, active) {
+        if (slide.previewing === active) return;
+        slide.previewing = active;
+        if (!active) {
+            this.renderBadges();
+            return;
+        }
+
+        // Moves are ordered from the gap back to the hidden incoming tile.
+        const projected = {...this.tiles};
+        for (const {tile, target} of slide.moves) {
+            if (tile === slide.incoming) continue;
+            projected[tile.cell.key] = null;
+            projected[target.key] = tile;
+        }
+        this.renderBadges(projected);
     }
 
     discardPreview() {
         const slide = this.drag?.slide;
         if (slide) {
             this.positionSlide(slide, 0);
+            this.previewBadges(slide, false);
             slide.incoming?.element.remove();
         }
     }
@@ -331,7 +361,7 @@ class Game {
 
         const elapsed = event.timeStamp - drag.start;
         const flick = drag.distance >= 10 && elapsed <= 180 && drag.distance >= elapsed * 0.5;
-        const commit = drag.distance >= drag.size * 0.3 || flick;
+        const commit = drag.distance >= drag.size * swipeThreshold || flick;
         if (this.slideFrame !== null) {
             if (commit) this.queuedMove = {key: drag.key, direction: drag.direction};
         } else if (!drag.slide) {
@@ -339,6 +369,7 @@ class Game {
         } else if (commit && drag.slide.incoming) {
             this.commitSlide(drag.slide);
         } else {
+            this.previewBadges(drag.slide, false);
             this.settle(drag.slide, () => drag.slide.incoming?.element.remove());
         }
     }
@@ -350,7 +381,7 @@ class Game {
         const line = dx ? this.board[row] : this.board.map(cells => cells[column]);
         const cells = dx + dy > 0 ? line.slice().reverse() : line;
         const gap = cells.findIndex(cell => !this.tiles[cell.key]);
-        const slide = {direction, dx, dy, moves: [], progress: 0, size: this.cellSize()};
+        const slide = {direction, dx, dy, moves: [], previewing: false, progress: 0, size: this.cellSize()};
         if (gap === -1) {
             // A full line resists dragging and has no destination cells.
             slide.moves = cells.map(cell => ({tile: this.tiles[cell.key]}));
@@ -395,6 +426,7 @@ class Game {
         slide.progress -= 1;
         this.settle(slide, () => {
             this.gameOverBox.classList.toggle('game-over', this.gameOver);
+            this.renderBadges(this.tiles, true);
             if (hit) this.showHit(hit);
         });
     }
@@ -464,28 +496,62 @@ class Game {
         return colorCount - 1;
     }
 
-    checkJoinedGroups(movedCells) {
+    *joinedGroups(tiles, cells) {
         const visited = new Set();
-        const removedTiles = [];
-        let points = 0;
 
-        for (const cell of movedCells) {
-            if (visited.has(cell)) {
+        for (const cell of cells) {
+            if (!tiles[cell.key] || visited.has(cell)) {
                 continue;
             }
-            const color = this.tiles[cell.key].color;
+            const color = tiles[cell.key].color;
             const group = [cell];
             visited.add(cell);
             for (const current of group) {
                 for (const [rowStep, columnStep] of Object.values(directions)) {
                     const neighbor = this.board[current.row + rowStep]?.[current.column + columnStep];
-                    if (neighbor && !visited.has(neighbor) && this.tiles[neighbor.key]?.color === color) {
+                    if (neighbor && !visited.has(neighbor) && tiles[neighbor.key]?.color === color) {
                         group.push(neighbor);
                         visited.add(neighbor);
                     }
                 }
             }
 
+            yield group;
+        }
+    }
+
+    renderBadges(tiles = this.tiles, animateGrowth = false) {
+        const preview = tiles !== this.tiles;
+        for (const badge of this.tileBox.querySelectorAll('.group-badge')) badge.remove();
+
+        for (const group of this.joinedGroups(tiles, Object.values(this.cells))) {
+            const size = group.length;
+            const members = group.map(cell => tiles[cell.key]);
+            // Compare with the largest contributing group, even if its center moved.
+            const grew = animateGrowth && members.every(tile => (tile.groupSize ?? 0) < size);
+            if (!preview) {
+                for (const tile of members) tile.groupSize = size;
+            }
+            if (size < firstBadgeSize) continue;
+
+            const badge = document.createElement('span');
+            badge.className = 'group-badge';
+            badge.textContent = size;
+            if (preview) {
+                if (size >= this.rules.minimumGroupSize) badge.classList.add('scoring');
+            } else if (size === this.rules.minimumGroupSize - 1) {
+                badge.classList.add('breathing');
+            } else if (grew) {
+                badge.classList.add('growing');
+            }
+            tiles[centralCell(group).key].element.appendChild(badge);
+        }
+    }
+
+    checkJoinedGroups(movedCells) {
+        const removedTiles = [];
+        let points = 0;
+        for (const group of this.joinedGroups(this.tiles, movedCells)) {
             if (group.length >= this.rules.minimumGroupSize) {
                 points += group.length * (group.length + 1) / 2;
                 // Order the point labels from left to right, top to bottom.
