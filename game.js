@@ -411,8 +411,8 @@ class Game {
         if (slide.incoming) this.commitSlide(slide);
     }
 
-    commitSlide(slide) {
-        slide.incoming.reveal(this.generateRandomColor());
+    commitSlide(slide, color = this.generateRandomColor()) {
+        slide.incoming.reveal(color);
         for (const {tile, target} of slide.moves) {
             if (tile !== slide.incoming) this.tiles[tile.cell.key] = null;
             this.tiles[target.key] = tile;
@@ -464,10 +464,6 @@ class Game {
     }
 
     generateRandomColor() {
-        if (this.demo.running) {
-            return this.demo.color;
-        }
-
         const {colorCount, scoreHitsPerLevel, difficultySteps} = this.rules;
         const level = Math.min(difficultySteps, Math.floor(this.scoreHits / scoreHitsPerLevel));
         const midpoint = difficultySteps / 2;
@@ -566,7 +562,7 @@ class Game {
         if (!removedTiles.length) return;
         this.score += points;
         this.scoreHits++;
-        this.best = Math.max(this.best, this.score);
+        if (!this.demo.running) this.best = Math.max(this.best, this.score);
         return {points, removedTiles};
     }
 
@@ -602,6 +598,7 @@ class Game {
         if (addedScore) {
             const element = document.createElement('div');
             element.classList.add('new-score');
+            element.addEventListener('animationend', () => element.remove(), {once: true});
             if (freeze) {
                 element.classList.add('freeze');
             }

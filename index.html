@@ -17,10 +17,11 @@
                 <div class="label">Score</div>
                 <div id="score" class="value">0</div>
             </div>
-            <div class="stat">
+            <div class="stat best-stat">
                 <div class="label">Best</div>
                 <div id="best" class="value">0</div>
             </div>
+            <div class="stat demo-stat">Demo</div>
             <button class="button" id="new-game" type="button">New game</button>
         </header>
 
@@ -28,14 +29,12 @@
             <p id="configuration-error" class="hidden" role="alert"></p>
             <div id="game-box">
                 <div id="demo-box" class="hidden" aria-hidden="true">
-                    <img src="left.png" id="l" class="arrow left-right" alt="">
-                    <img src="right.png" id="r" class="arrow left-right" alt="">
-                    <img src="down.png" id="d" class="arrow up-down" alt="">
-                    <img src="up.png" id="u" class="arrow up-down" alt="">
+                    <img src="swipe.png" id="swipe" alt="">
                 </div>
                 <div id="game-over-box" role="status">
                     <img class="wordmark" src="logo.png" alt="JOIN12+" width="480" height="128">
                     <p>Game over</p>
+                    <button id="replay" class="button hidden" type="button">Replay demo</button>
                 </div>
                 <div id="grid"></div>
                 <div id="tile-box"></div>
@@ -44,6 +43,7 @@
 
         <footer id="instruction">
             <p id="rules">Swipe rows or columns. Join at least <strong id="minimum-group-size"></strong> matching tiles to score.</p>
+            <p id="demo-hint" class="hidden" role="status"></p>
             <button id="demo-game" class="button" type="button">Demo</button>
             <button id="stop-demo-game" class="button hidden" type="button">Stop demo</button>
         </footer>
