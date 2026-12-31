@@ -4,6 +4,14 @@ Players swipe rows and columns to join tiles of the same color and score points.
 
 ## Language
 
+**Demo**
+
+A guided game that shows how to swipe, build **Joined groups**, score points, and reach **Game over**. It leaves the player's game and best score unchanged.
+
+**Game over**
+
+The end of a game when every cell remains occupied after all scoring **Joined groups** have cleared.
+
 **Incoming tile**
 
 The new tile that slides into the selected row or column from the edge opposite the swipe direction. Its color and symbol stay hidden until the player commits the swipe.

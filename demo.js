@@ -1,123 +1,130 @@
+// Direction, zero-based row or column, incoming color, optional hint and pause for a lesson. A null color pulls
+// the swipe back without revealing a tile or consuming a turn.
+const demoMoves = [
+    ['d', 0, 0, 'Swipe a column down.'],
+    ['d', 1, 0], ['d', 2, 0], ['d', 3, 0],
+    ['r', 2, 0, 'Swipe a row to the right.'],
+    ['r', 2, 0], ['r', 6, 2], ['r', 2, 0], ['r', 2, 0],
+    ['r', 3, 0, 'Matching tiles join along shared edges.'],
+    ['r', 6, 2], ['r', 3, 0], ['r', 3, 0], ['l', 1, 0],
+    ['l', 1, 1, 'Join 12 tiles to score 78 points.', true],
+
+    // Build two purple groups on opposite sides of row 5.
+    ['r', 0, 1, 'Cleared tiles make room for more.'],
+    ['r', 6, 2], ['r', 4, 2], ['r', 0, 2], ['r', 4, 2],
+    ['r', 0, 0], ['r', 6, 2], ['r', 4, 2], ['r', 0, 1],
+    ['r', 3, 2], ['r', 3, 2], ['r', 0, 0], ['r', 4, 2],
+    ['r', 3, 2], ['l', 5, 2],
+    ['l', 5, null, 'Preview 12. Drag back to cancel.', true],
+    ['r', 3, 2, 'Wait for a bigger group.'],
+    ['r', 2, 2], ['r', 2, 2], ['r', 2, 2],
+    ['l', 5, 0, 'Now join 16 for 136 points!', true],
+
+    // Fill the remaining spaces without triggering another clear.
+    ['u', 2, 2, 'Swipe up to bring a tile in from below.'],
+    ['r', 5, 1], ['d', 3, 0], ['l', 4, 1],
+    ['l', 1, 2], ['u', 2, 0], ['r', 6, 0], ['d', 3, 2],
+    ['u', 1, 1, 'Each swipe adds one tile.'],
+    ['r', 1, 2], ['d', 2, 0], ['l', 1, 2],
+    ['l', 3, 1], ['u', 1, 0], ['r', 2, 1], ['d', 2, 2],
+    ['u', 0, 0, 'Keep clearing groups to make space.'],
+    ['r', 4, 0], ['d', 1, 2], ['l', 3, 1],
+    ['l', 6, 2], ['u', 0, 0], ['r', 5, 2], ['d', 1, 1],
+    ['u', 2, 0, 'A full grid ends the game.'],
+    ['r', 3, 1], ['d', 3, 2], ['l', 5, 0]
+];
+
 class Demo {
     constructor(game) {
         this.game = game;
-
-        this.moves = [
-            ["a","r",1],["a","r",0],["a","r",1],["a","r",1],["d","d",2],["d","d",1],["d","d",2],["m","l",2],["c","u",2],["c","u",2],["e","l",1],["d","d",0],["a","u",2],["a","u",1],["a","u",1],["a","u",2],["m","r",2],["m","r",2],["a","r",0],["b","d",1],["b","d",1],["e","l",2],["d","d",1],["i","l",1],["d","d",2],["m","l",1],["c","u",0],["m","l",2],["e","l",2],["i","l",1],["i","l",2],["b","u",1],["b","u",2],["m","r",2],["i","l",2],["d","d",1],["d","d",0],["e","l",2],["e","l",2],["c","d",0],["d","d",2],["d","d",2],["e","l",2],["d","d",0],["d","d",0],["m","l",1],["m","l",2],["c","u",2],["a","l",1],["a","l",1],["d","d",1],["c","d",1],["a","r",0],["a","r",1],["b","d",1],["e","r",0],["e","r",0],["e","r",2],["a","d",2],["e","r",2],["d","u",2],["m","l",1],["m","l",0],["m","l",1],["d","u",0],["i","l",2],["c","u",1],["b","d",1],["d","u",0],["e","l",0],["a","u",1],["i","r",2],["b","u",1],["c","d",2],["a","r",1],["a","d",2],["a","d",2],["a","l",1],["a","l",1],["i","r",0],["b","u",0],["m","r",1],["d","d",0],["e","l",1],["i","r",0],["i","r",0],["d","d",2],["a","l",1],["d","d",0],["d","d",2],["e","l",0],["m","r",1],["i","l",2],["c","d",2],["a","r",1],["a","d",1],["a","d",1],["m","l",0],["d","d",1],["e","r",1],["e","r",2],["b","u",2],["e","r",2],["b","u",0],["e","r",0],["a","d",0],["a","d",1],["a","d",0],["e","r",0],["a","l",1],["d","u",1],["d","u",1],["d","u",2],["m","r",1],["i","l",1],["i","l",1],["i","l",0],["c","d",2],["b","d",0],["i","l",2],["e","l",0],["e","l",1],["b","d",1],["e","l",2],["e","l",2],["b","d",2],["a","l",2],["a","l",0],["a","l",0],["b","u",1],["m","r",0],["m","r",2],["b","u",2],["i","r",2],["b","u",0],["a","u",0],["d","d",0],["m","r",2],["c","d",0],["m","l",1],["m","l",1],["c","d",1],["c","d",0],["c","d",1],["a","r",0],["d","d",1],["d","d",2],["d","d",0],["d","d",0],["a","r",1],["a","r",0],["a","d",0],["e","l",2],["d","d",2],["m","r",1],["m","r",1],["d","d",0],["b","d",2],["b","d",0],["e","r",1],["a","d",0],["a","l",2],["d","u",1],["m","l",2],["d","u",1],["d","u",2],["i","l",1],["i","l",1],["i","l",1],["e","r",0],["m","r",0],["b","u",0],["c","u",1],["i","r",2],["i","l",2],["i","r",0],["i","r",2],["a","d",2],["a","d",2],["a","d",2],["m","l",0],["m","l",1],["m","l",2],["d","u",0],["i","l",0],["i","l",0],["b","u",1],["a","r",0],["a","r",2],["b","d",1],["b","d",1],["b","d",2],["m","l",2],["d","u",1],["d","u",1],["e","r",0],["c","d",2],["d","u",2],["d","u",1],["d","u",0],["a","d",1],["a","d",0],["a","r",1],["b","d",2],["b","d",1],["b","d",0],["a","r",2],["c","d",2],["c","d",1],["c","d",2],["e","r",2],["c","d",1],["e","l",1],["a","r",1],["a","r",0],["a","r",0],["b","d",0],["e","l",1],["b","d",1],["a","d",1],["a","r",0],["a","r",2],["a","r",0],["b","d",1],["b","d",1],["b","d",2],["e","r",0],["i","r",2],["m","l",2],["m","l",0],["m","l",2],["b","d",1],["b","d",0],["d","u",2],["e","l",0]
-        ];
-        this.length = this.moves.length;
-        this.index;
-        this.color;
-
-        this.delay = 1200;
-        this.intervalId;
-        this.moveTimeout;
-        this.running = 0;
+        this.running = false;
+        this.hand = document.getElementById('swipe');
+        this.hint = document.getElementById('demo-hint');
+        const {rows, columns, colorCount, minimumGroupSize, scoreHitsPerLevel, difficultySteps} = game.rules;
+        game.demoButton.classList.toggle('hidden', !(rows === 7 && columns === 5 &&
+            colorCount === 3 && minimumGroupSize === 12 && scoreHitsPerLevel === 5 && difficultySteps === 8));
+        document.getElementById('replay').onclick = () => this.start();
     }
 
-    /**
-     * Start demo
-     */
+    setActive(active) {
+        this.running = active;
+        this.game.demoButton.classList.toggle('hidden', active);
+        this.game.stopDemoButton.classList.toggle('hidden', !active);
+        this.game.demoBox.classList.toggle('hidden', !active);
+        this.game.scoreBox.classList.toggle('demo', active);
+        this.hint.classList.toggle('hidden', !active);
+        document.getElementById('rules').classList.toggle('hidden', active);
+        document.getElementById('replay').classList.add('hidden');
+        this.game.stopDemoButton.textContent = 'Stop demo';
+    }
+
     start() {
         this.game.reset();
-        this.game.demoBox.classList.remove('hidden');
-        this.game.demoButton.classList.add('hidden');
-        this.game.stopDemoButton.classList.remove('hidden');
+        this.setActive(true);
+        this.index = 0;
+        this.beginSwipe();
+    }
 
-        const move = () => {
-            if (this.game.landscapeMobile.matches) {
+    stop() {
+        cancelAnimationFrame(this.frame);
+        this.setActive(false);
+    }
+
+    beginSwipe() {
+        const [direction, line, color, hint, lesson] = demoMoves[this.index];
+        if (hint) this.hint.textContent = hint;
+        const game = this.game;
+        const [dy, dx] = directions[direction];
+        const row = dx ? line : 3;
+        const column = dx ? 2 : line;
+        const slide = game.planSlide(game.board[row][column].key, direction);
+        const duration = lesson ? 1000 : this.index < 6 ? 1500 : 720;
+        const hold = lesson ? 2000 : 0;
+        const release = duration * 0.7 + hold + (color === null ? 650 : 0);
+        let elapsed = 0;
+        let previous = performance.now();
+        let committed = false;
+
+        const animate = now => {
+            const delta = now - previous;
+            previous = now;
+            this.frame = requestAnimationFrame(animate);
+            if (game.landscapeMobile.matches || document.hidden) return;
+            elapsed += Math.min(100, delta);
+            if (elapsed < release) {
+                const forward = (elapsed / duration - 0.16) / 0.54;
+                const backward = (release - elapsed) / 650;
+                let progress = Math.max(0, Math.min(1, forward, color === null ? backward : 1));
+                if (game.reducedMotion.matches) progress = progress >= 0.5 ? 1 : 0;
+                game.positionSlide(slide, progress * 0.8);
+                game.previewBadges(slide, slide.progress >= swipeThreshold);
+                this.hand.style.setProperty('--x', column + dx * slide.progress);
+                this.hand.style.setProperty('--y', row + dy * slide.progress);
+                this.hand.style.opacity = Math.min(0.88, elapsed / 100);
+                this.hand.style.scale = game.reducedMotion.matches ? 1 : 1 - 0.1 * Math.min(1, elapsed / 120);
                 return;
             }
-
-            if (this.index === this.length) {
-                this.stop();
-                return false;
-            }
-
-            const [cell, direction, color] = this.moves[this.index];
-
-            this.showArrow(cell, direction);
-            if (freeze) {
-                this.stop();
-                return false;
-            }
-            this.moveTimeout = setTimeout(() => {
-                if (this.game.landscapeMobile.matches) {
-                    return;
+            if (!committed) {
+                committed = true;
+                if (color === null) {
+                    game.previewBadges(slide, false);
+                    slide.incoming.element.remove();
+                    game.positionSlide(slide, 0);
+                } else {
+                    game.commitSlide(slide, color);
                 }
-
-                this.color = color;
-                this.index++;
-                this.game.moveTiles(cell, direction);
-            }, 300);
+            }
+            this.hand.style.opacity = Math.max(0, 0.88 - (elapsed - release) / 140);
+            if (elapsed < release + (lesson ? 2000 : duration * 0.3) ||
+                game.slideFrame !== null || game.clearAnimation) return;
+            cancelAnimationFrame(this.frame);
+            if (++this.index < demoMoves.length) {
+                this.beginSwipe();
+            } else {
+                game.stopDemoButton.textContent = 'Back to game';
+                document.getElementById('replay').classList.remove('hidden');
+            }
         };
-
-        this.index = 0;
-        this.running = 1;
-
-        move();
-
-        this.intervalId = setInterval(
-            move,
-            this.delay
-        );
-    }
-
-    /**
-     * Stop demo
-     */
-    stop() {
-        this.running = 0;
-        clearInterval(this.intervalId);
-        clearTimeout(this.moveTimeout);
-
-        this.game.demoButton.classList.remove('hidden');
-        this.game.stopDemoButton.classList.add('hidden');
-    }
-
-    /**
-     * Show direction arrow
-     */
-    showArrow(cell, direction) {
-        const arrow = document.getElementById(direction);
-        const {row, column} = this.game.cells[cell];
-        arrow.style.setProperty('--arrow-track', direction === 'l' || direction === 'r' ? row : column);
-        arrow.classList.add(cell);
-
-        if (!freeze) {
-            setTimeout(
-                () => {
-                    arrow.classList.remove(cell);
-                },
-                600
-            );
-        }
-    }
-
-    /**
-     * Save moves from Game
-     */
-    saveMove(cell, direction, color) {
-        cell = Demo.cellDirectionMap[cell][direction];
-        this.moves.push([cell, direction, color]);
+        this.frame = requestAnimationFrame(animate);
     }
 }
-
-Demo.cellDirectionMap = {
-    'a': {'l': 'a', 'r': 'a', 'u': 'a', 'd': 'a'},
-    'b': {'l': 'a', 'r': 'a', 'u': 'b', 'd': 'b'},
-    'c': {'l': 'a', 'r': 'a', 'u': 'c', 'd': 'c'},
-    'd': {'l': 'a', 'r': 'a', 'u': 'd', 'd': 'd'},
-    'e': {'l': 'e', 'r': 'e', 'u': 'a', 'd': 'a'},
-    'f': {'l': 'e', 'r': 'e', 'u': 'b', 'd': 'b'},
-    'g': {'l': 'e', 'r': 'e', 'u': 'c', 'd': 'c'},
-    'h': {'l': 'e', 'r': 'e', 'u': 'd', 'd': 'd'},
-    'i': {'l': 'i', 'r': 'i', 'u': 'a', 'd': 'a'},
-    'j': {'l': 'i', 'r': 'i', 'u': 'b', 'd': 'b'},
-    'k': {'l': 'i', 'r': 'i', 'u': 'c', 'd': 'c'},
-    'l': {'l': 'i', 'r': 'i', 'u': 'd', 'd': 'd'},
-    'm': {'l': 'm', 'r': 'm', 'u': 'a', 'd': 'a'},
-    'n': {'l': 'm', 'r': 'm', 'u': 'b', 'd': 'b'},
-    'o': {'l': 'm', 'r': 'm', 'u': 'c', 'd': 'c'},
-    'p': {'l': 'm', 'r': 'm', 'u': 'd', 'd': 'd'}
-};
