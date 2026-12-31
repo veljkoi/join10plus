@@ -423,6 +423,22 @@ body {
     }
 }
 
+@media (pointer: coarse) {
+    .label {
+        font-size: 0.875rem;
+    }
+
+    .button, #instruction {
+        font-size: 1rem;
+    }
+}
+
+@media (pointer: coarse) and (max-height: 760px) and (max-width: 600px) {
+    #score-box {
+        grid-template-columns: minmax(0, 1.4fr) minmax(4rem, 0.8fr) minmax(3.5rem, 0.8fr) auto;
+    }
+}
+
 @media (orientation: landscape) and (pointer: coarse) {
     #container {
         display: none;
